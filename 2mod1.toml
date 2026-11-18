@@ -32,7 +32,7 @@ fts_db_path = ".2mod1/index.sqlite3"
 agents_md_max_bytes = 15000        # Core AGENTS.md cap (leaves headroom for overlay/OVERLAY_LAW.md)
 bootstrap_max_bytes = 5000         # Core CLAUDE.md / GEMINI.md cap
 roleplay_law_max_bytes = 5000      # Core .agents/rules/roleplay_law.md cap
-overlay_law_max_bytes = 18000      # overlay/OVERLAY_LAW.md cap (safely under 24,000 B agy per-file limit)
+overlay_law_max_bytes = 10500      # overlay/OVERLAY_LAW.md cap (keeps expanded GEMINI.md + includes <= 24,000 B)
 watch_md_max_bytes = 500           # overlay/WATCH.md cap
 rule_file_max_bytes = 24000        # Antigravity per-file drop limit
 always_on_max_bytes = 55000        # ~20,000-token combined always-on budget ceiling (max cap sum = 51,500 B)

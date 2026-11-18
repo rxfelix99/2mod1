@@ -76,13 +76,23 @@ def verify_workspace(root: Path | None = None) -> dict:
             rel = str(p.relative_to(repo_root)) if p.is_relative_to(repo_root) else str(p)
             byte_sizes[rel] = sz
 
-    if overlay_sizes.get("OVERLAY_LAW.md", 0) > int(caps.get("overlay_law_max_bytes", 18000)):
+    if overlay_sizes.get("OVERLAY_LAW.md", 0) > int(caps.get("overlay_law_max_bytes", 10500)):
         errors.append("CAP_EXCEEDED: overlay/OVERLAY_LAW.md")
     if overlay_sizes.get("WATCH.md", 0) > int(caps.get("watch_md_max_bytes", 500)):
         errors.append("CAP_EXCEEDED: overlay/WATCH.md")
     for slot in ("exec_a.md", "exec_b.md"):
         if overlay_sizes.get(slot, 0) > int(caps.get("personality_max_bytes", 8000)):
             errors.append(f"CAP_EXCEEDED: {slot}")
+
+    expanded_agy = (
+        byte_sizes.get("GEMINI.md", 0)
+        + overlay_sizes.get("exec_a.md", 0)
+        + overlay_sizes.get("WATCH.md", 0)
+        + overlay_sizes.get("OVERLAY_LAW.md", 0)
+    )
+    rule_max = int(caps.get("rule_file_max_bytes", 24000))
+    if expanded_agy > rule_max:
+        errors.append(f"AGY_EXPANDED_CAP_EXCEEDED: GEMINI.md+includes {expanded_agy} B > {rule_max} B")
 
     always_on_claude = (
         byte_sizes.get("AGENTS.md", 0)
