@@ -6,9 +6,13 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import tomllib
 import unittest
 from pathlib import Path
+
+try:
+    import tomllib  # type: ignore[import-not-found]
+except ModuleNotFoundError:
+    tomllib = None  # type: ignore[assignment]
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
@@ -16,11 +20,15 @@ from lib.config import _fallback_toml_loads  # noqa: E402
 
 
 class TestConfigAndWatch(unittest.TestCase):
+    @unittest.skipIf(tomllib is None, "tomllib requires Python 3.11+")
     def test_tomllib_matches_fallback_parser(self) -> None:
+        assert tomllib is not None
         text = (REPO_ROOT / "2mod1.toml").read_text(encoding="utf-8")
         self.assertEqual(tomllib.loads(text), _fallback_toml_loads(text))
 
+    @unittest.skipIf(tomllib is None, "tomllib requires Python 3.11+")
     def test_overlay_example_tomllib_matches_fallback(self) -> None:
+        assert tomllib is not None
         text = (REPO_ROOT / "overlay.example" / "2mod1.overlay.toml").read_text(encoding="utf-8")
         self.assertEqual(tomllib.loads(text), _fallback_toml_loads(text))
 
