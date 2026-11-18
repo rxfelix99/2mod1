@@ -1,0 +1,22 @@
+---
+trigger: model_decision
+description: "2mod1 shared law §IV-A, §IV-A-1: Project store contract, open-project.py, Rule 10 currency audit, Rule 11 durable facts, and archiving sequence."
+---
+# 2mod1 shared law — §IV-A, §IV-A-1: Projects & Artifact Storage (202611180925)
+
+## IV-A. Projects: Configured Project Store Contract
+1. **Single Authoritative Store:** Projects live in the configured project store (`projects_dir` in `2mod1.toml` / `overlay/2mod1.overlay.toml`, or `[stores]` custom command hooks when `project_store = "custom"`). Never maintain a shadow copy.
+2. **Opening a Project:** Always run `python3 scripts/open-project.py <slug>` first. It verifies template conformance (`_README_<slug>.md`, `<slug>_plan.md`, `<slug>_sbs.md`, `<slug>_log.md`), DTG headers, local wikilinks, plan-index ↔ SBS `SN` agreement, `Paste:`/`Observed:` contracts, and `Run on:` lines.
+3. **Lifecycle Tags:** `::current`, `::on-deck`, `::on-hold`, `::archive` alongside `::project`.
+4. **Precursor Gates:** A `precursors` row names the specific step or capability required (e.g., `#other_proj S4 ✅`), not just a project name.
+5. **Rule 10 — Currency Audit:** Compare project claims against live files, configs, and memory before executing a step.
+6. **Rule 11 — Land Durable Facts Before Archiving:** Facts true beyond a project's life must land in `memory_dir` or documentation before tagging `::archive`.
+7. **Canonical Archiving Sequence:**
+   - Land durable facts (Rule 11).
+   - Add `ARCHIVED YYYY-MM-DD` banner to `_README_<slug>.md`, set status `::archive` in plan & SBS, and log the closure in `<slug>_log.md`.
+   - Run `python3 scripts/audit-project.py <slug>` to verify clean state.
+
+## IV-A-1. Artifact Storage
+* Keep generated scratch artifacts in `tmp/` (git-ignored). Long-term artifacts live in the configured knowledge store (`docs/`, `memory_dir`, or overlay store).
+
+Load sentinel (probe only; keep as the last line): SENTINEL-PROJECTS-2mod1e05

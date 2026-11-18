@@ -1,0 +1,5 @@
+{"type": "api-request-blob", "message": {"role": "user", "content": "SYSTEM PROMPT BLOB DO NOT EXTRACT"}}
+{"type": "user", "isSidechain": false, "cwd": "/workspace/sample", "message": {"content": [{"type": "text", "text": "<system-reminder>ignore</system-reminder>Verify the watch state."}, {"type": "tool_result", "content": "drop tool result"}]}}
+{"type": "user", "isSidechain": false, "cwd": "/workspace/sample", "promptSource": "hook", "message": {"content": "hook output should be dropped"}}
+{"type": "user", "isSidechain": true, "cwd": "/workspace/sample", "message": {"content": "sidechain turn should be dropped"}}
+{"type": "assistant", "isSidechain": false, "cwd": "/workspace/sample", "message": {"model": "claude-sonnet-5-5", "content": [{"type": "thinking", "thinking": "internal"}, {"type": "text", "text": "Watch state is Solon."}]}}

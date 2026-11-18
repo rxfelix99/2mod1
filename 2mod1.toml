@@ -1,0 +1,77 @@
+# DTG: 202611180923
+[workspace]
+name = "2mod1"
+mode = "1mod"                      # "1mod" ($20/mo single-exec baseline) or "2mod" ($40/mo dual-exec watch model)
+default_harness = "claude"         # Used in 1mod mode: "claude" (exec_b) or "agy" (exec_a)
+overlay_root = "overlay"           # Relative to workspace root, or overridden by $TWOMOD1_OVERLAY
+
+[agents]
+exec_a_name = "Solon"              # Antigravity (Gemini) executive name
+exec_a_tag = "::solon"
+exec_a_prefix = "solon: "
+exec_a_harness = "agy"
+exec_a_default_model = "gemini-4-argon"
+exec_a_default_effort = "medium"
+
+exec_b_name = "Scipio"             # Claude Code (Claude) executive name
+exec_b_tag = "::scipio"
+exec_b_prefix = "scipio: "
+exec_b_harness = "claude"
+exec_b_default_model = "opus"
+exec_b_default_effort = "medium"
+
+[paths]
+memory_dir = "memory"              # Overridden to "overlay/memory" in overlay/2mod1.overlay.toml by setup-2mod1.py
+personality_dir = "overlay/personality"
+projects_dir = "projects"          # Overridden to "overlay/projects" in overlay/2mod1.overlay.toml by setup-2mod1.py
+reviews_dir = "overlay/reviews"
+watch_marker_file = "overlay/WATCH.md"
+fts_db_path = ".2mod1/index.sqlite3"
+
+[caps]
+agents_md_max_bytes = 15000        # Core AGENTS.md cap (leaves headroom for overlay/OVERLAY_LAW.md)
+bootstrap_max_bytes = 5000         # Core CLAUDE.md / GEMINI.md cap
+roleplay_law_max_bytes = 5000      # Core .agents/rules/roleplay_law.md cap
+overlay_law_max_bytes = 18000      # overlay/OVERLAY_LAW.md cap (safely under 24,000 B agy per-file limit)
+watch_md_max_bytes = 500           # overlay/WATCH.md cap
+rule_file_max_bytes = 24000        # Antigravity per-file drop limit
+always_on_max_bytes = 55000        # ~20,000-token combined always-on budget ceiling (max cap sum = 51,500 B)
+memory_md_max_bytes = 17000        # MEMORY.md cap
+index_md_max_bytes = 24000         # Per-INDEX_*.md cap
+index_entry_max_bytes = 400        # Per-bullet cap inside INDEX_*.md
+personality_max_bytes = 8000       # Single-slot personality cap per agent (overlay/personality/exec_{a,b}.md)
+
+[personality]
+# Fail-closed P1 input list: empty by default. P1 reads ONLY paths listed here or passed via --transcript.
+transcript_paths = []
+
+[stores]
+project_store = "git"              # "git" (built-in Markdown folders) or "custom" (delegates to commands below)
+open_project_cmd = ""
+close_project_cmd = ""
+audit_project_cmd = ""
+
+[overlay]
+override_skills = []               # Explicit list of core skill names an overlay is permitted to override
+
+[hooks]
+session_start = []                 # Overlay scripts chained by scripts/run-hook.py session_start
+user_prompt_submit = []            # Overlay scripts chained by scripts/run-hook.py user_prompt_submit
+pre_invocation = []                # Overlay scripts chained by scripts/run-hook.py pre_invocation
+pre_tool_use = []                  # Overlay scripts chained by scripts/run-hook.py pre_tool_use
+hanging_items_cmd = ""             # Optional command invoked by remember-session / open-project
+turnover_status_cmd = ""           # Optional command invoked during watch relief
+
+[hard_stops]
+protected_paths = []               # Paths denied for direct Edit/Write by check-hard-stops.py
+banned_bash_regex = [
+  '(^|\s)=+($|\s)',
+  'grep\s+-[a-zA-Z]*r[a-zA-Z]*\s+.*(\.claude|\.gemini)'
+]
+banned_mcp_args = []               # Format: "tool_substring:forbidden_arg_key"
+
+[versions]
+claude_code = "2.1.304"
+antigravity_cli = "1.5.11"
+python_min = "3.9"
+sqlite_min = "3.35"

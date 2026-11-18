@@ -1,0 +1,10 @@
+---
+name: feedback_evidence_scope_vs_claim
+description: "Verify the premise before its consequences; cite the store read in-session or mark [inferred]."
+---
+<!-- DTG: 202611180927 -->
+# Say Only What the Evidence Supports
+
+1. Finish *"what I observed is ___"* from actual tool output before drawing conclusions.
+2. Any factual claim about files, versions, IDs, or state not read in the current session must be tagged `[inferred]`.
+3. Never treat a wrapper exit code `0` as proof that the inner payload succeeded without checking the payload's own artifact or output.

@@ -1,0 +1,19 @@
+# User-owned overlay & instance state (never touched by upstream)
+overlay/
+
+# Generated harness skill directories (built by scripts/sync-skills.py)
+.claude/skills/
+.agents/skills/
+
+# Local harness overrides
+.claude/settings.local.json
+
+# Local SQLite FTS5 search index & runtime state
+.2mod1/
+
+# Scratch & Python artifacts
+tmp/
+__pycache__/
+*.pyc
+.pytest_cache/
+.DS_Store

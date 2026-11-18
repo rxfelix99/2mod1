@@ -1,0 +1,3 @@
+# Synthetic blocklist for unit testing
+secret_codename_alpha
+regex:internal-host-\d+

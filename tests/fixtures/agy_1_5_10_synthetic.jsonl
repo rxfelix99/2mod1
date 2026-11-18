@@ -1,0 +1,3 @@
+{"step_index": 0, "source": "USER_EXPLICIT", "type": "USER_INPUT", "content": "<USER_REQUEST>\nCheck the memory bank caps.\n</USER_REQUEST>\n<ADDITIONAL_METADATA>\ntime=2026-11-18\n</ADDITIONAL_METADATA>"}
+{"step_index": 1, "source": "SYSTEM", "type": "EPHEMERAL_MESSAGE", "content": "ephemeral system wrapper"}
+{"step_index": 2, "source": "MODEL", "type": "PLANNER_RESPONSE", "content": "MEMORY.md is under 17,000 B.", "thinking": "silent"}

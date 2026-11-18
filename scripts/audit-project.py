@@ -1,0 +1,142 @@
+#!/usr/bin/env python3
+# DTG: 202611180931 | STATUS: CURRENT
+from __future__ import annotations
+
+import argparse
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from lib.config import load_config, resolve_path  # noqa: E402
+from lib.dtg import validate_dtg_file  # noqa: E402
+
+PLAN_STEP_RE = re.compile(r"^- (S\d+(?:\.\d+)?)\.\s+(✅\s+)?(.+?)(?:\s+—\s+\*\*Run on:\*\*\s*(.+))?$")
+SBS_STEP_RE = re.compile(r"^##\s+(S\d+(?:\.\d+)?)\s+—\s+(.+)$")
+WIKILINK_RE = re.compile(r"\[\[([^\]]+)\]\]")
+
+
+def audit_one_project(root: Path, cfg: dict, slug: str) -> dict:
+    proj_dir = resolve_path(root, cfg, "projects_dir") / slug
+    findings: list[str] = []
+    if not proj_dir.is_dir():
+        return {"slug": slug, "verdict": "NEEDS REPAIR", "findings": [f"MISSING_PROJECT_DIR: {proj_dir}"]}
+
+    core_files = {
+        "readme": proj_dir / f"_README_{slug}.md",
+        "plan": proj_dir / f"{slug}_plan.md",
+        "sbs": proj_dir / f"{slug}_sbs.md",
+        "log": proj_dir / f"{slug}_log.md",
+    }
+    for label, p in core_files.items():
+        if not p.is_file():
+            findings.append(f"MISSING_CORE_DOC: {p.name}")
+            continue
+        ok, dtg = validate_dtg_file(p)
+        if not ok:
+            findings.append(f"DTG_INVALID: {p.name}")
+        text = p.read_text(encoding="utf-8")
+        for wl in WIKILINK_RE.findall(text):
+            target = wl.split("|", 1)[0].strip()
+            mem_dir = resolve_path(root, cfg, "memory_dir")
+            if not (proj_dir / target).exists() and not (proj_dir / f"{target}.md").exists():
+                if not (mem_dir / f"{target}.md").exists():
+                    findings.append(f"BROKEN_WIKILINK: {p.name} -> [[{target}]]")
+
+    plan_steps: dict[str, dict] = {}
+    if core_files["plan"].is_file():
+        for line in core_files["plan"].read_text(encoding="utf-8").splitlines():
+            m = PLAN_STEP_RE.match(line.strip())
+            if m:
+                sn, done_mark, title, run_on = m.groups()
+                if sn in plan_steps:
+                    findings.append(f"STEP_AMBIGUOUS: duplicate {sn} in plan")
+                plan_steps[sn] = {
+                    "done": bool(done_mark),
+                    "title": title.strip(),
+                    "run_on": (run_on or "").strip(),
+                }
+                if not done_mark and not run_on:
+                    findings.append(f"RUN_ON_MISSING: {sn} in plan")
+        if not plan_steps:
+            findings.append("PLAN_STEP_INDEX_MISSING: no SN entries found")
+
+    sbs_steps: list[dict] = []
+    if core_files["sbs"].is_file():
+        sbs_text = core_files["sbs"].read_text(encoding="utf-8")
+        sections = re.split(r"(?=^##\s+S\d+(?:\.\d+)?\s+—)", sbs_text, flags=re.MULTILINE)
+        for sec in sections:
+            lines = sec.splitlines()
+            if not lines:
+                continue
+            m = SBS_STEP_RE.match(lines[0].strip())
+            if not m:
+                continue
+            sn, title = m.groups()
+            has_run_on = "**Run on:**" in sec
+            has_paste = "**Paste:**" in sec
+            has_observed = "**Observed:**" in sec
+            obs_match = re.search(r"^\*\*Observed:\*\*(.*)$", sec, re.MULTILINE)
+            obs_val = obs_match.group(1).strip() if obs_match else ""
+            if not has_run_on:
+                findings.append(f"RUN_ON_MISSING: {sn} in SBS")
+            if not (has_paste and has_observed):
+                findings.append(f"PASTE_CONTRACT_MISSING: {sn} in SBS")
+            if sn not in plan_steps:
+                findings.append(f"STEP_NOT_IN_PLAN: {sn}")
+            elif plan_steps[sn]["done"]:
+                findings.append(f"STEP_DONE_IN_SBS: {sn} marked done in plan but still in SBS")
+            if obs_val:
+                findings.append(f"EXECUTED_IN_SBS: {sn} has non-blank Observed:")
+            sbs_steps.append({"sn": sn, "title": title.strip(), "executed_in_sbs": bool(obs_val)})
+
+    verdict = "OPEN — ready" if not findings else "OPEN — with findings"
+    if any(f.startswith(("MISSING_PROJECT_DIR", "MISSING_CORE_DOC", "PLAN_STEP_INDEX_MISSING")) for f in findings):
+        verdict = "NEEDS REPAIR"
+
+    return {
+        "slug": slug,
+        "verdict": verdict,
+        "plan_steps": plan_steps,
+        "sbs_steps": sbs_steps,
+        "findings": findings,
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Audit 2mod1 project conformance and currency.")
+    parser.add_argument("slug", nargs="?", help="Project slug.")
+    parser.add_argument("--all", action="store_true", help="Audit all projects in projects_dir.")
+    args = parser.parse_args(argv)
+
+    root, cfg, _ = load_config()
+    custom_cmd = cfg.get("stores", {}).get("audit_project_cmd", "").strip()
+    if cfg.get("stores", {}).get("project_store") == "custom" and custom_cmd:
+        cmd = [custom_cmd, args.slug or "--all"]
+        return subprocess.run(cmd, cwd=str(root)).returncode
+
+    proj_root = resolve_path(root, cfg, "projects_dir")
+    slugs: list[str] = []
+    if args.all:
+        if proj_root.is_dir():
+            slugs = sorted(p.name for p in proj_root.iterdir() if p.is_dir() and not p.name.startswith("_"))
+    elif args.slug:
+        slugs = [args.slug.lstrip("#")]
+    else:
+        parser.error("Provide a project slug or --all")
+
+    any_fail = False
+    for slug in slugs:
+        res = audit_one_project(root, cfg, slug)
+        status = "CLEAN" if not res["findings"] else "FINDINGS"
+        print(f"{res['verdict']}: {slug} ({status}, {len(res['findings'])} finding(s))")
+        for f in res["findings"]:
+            print(f"  - {f}")
+        if res["findings"]:
+            any_fail = True
+    return 1 if any_fail else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

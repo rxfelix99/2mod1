@@ -1,0 +1,20 @@
+# DTG: 202611180928
+# Generic zero-PII example overlay demonstrating UC7 ("Upstream never touches overlay/")
+[workspace]
+mode = "2mod"
+
+[paths]
+memory_dir = "overlay/memory"
+personality_dir = "overlay/personality"
+projects_dir = "overlay/projects"
+reviews_dir = "overlay/reviews"
+watch_marker_file = "overlay/WATCH.md"
+
+[overlay]
+override_skills = []
+
+[hooks]
+session_start = []
+user_prompt_submit = []
+pre_invocation = []
+pre_tool_use = []

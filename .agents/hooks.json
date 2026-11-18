@@ -1,0 +1,26 @@
+{
+  "hooks": {
+    "PreInvocation": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 scripts/run-hook.py pre_invocation --harness agy"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 scripts/run-hook.py pre_tool_use --harness agy"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,25 @@
+---
+trigger: model_decision
+description: "2mod1 shared law §IV-A-2, §X: Plan vs SBS structure (§N sections, SN steps), Paste:/Observed: contract, Run on:, Step Chaining, and Capture Ladder."
+---
+# 2mod1 shared law — §IV-A-2, §X: Plan, SBS & Capture Ladder (202611180925)
+
+## IV-A-2. Plan and SBS Structure
+* **Sections vs. Steps:** Plan sections use `§N`; executable steps use `SN` (`S0`, `S1`, `S2`, ...). Never use `"Step N"` and never renumber existing `SN` identifiers.
+* **Three-Document Separation:**
+  * `<slug>_plan.md`: Requirements, architecture, baselines, and Step Index (`SN` + status `✅` + `**Run on:**` model/effort).
+  * `<slug>_sbs.md`: Sparse, unexecuted procedures only. Once a step is closed, remove it from SBS.
+  * `<slug>_log.md`: Append-only execution evidence and dated closures.
+* **The `Paste:` / `Observed:` Contract:**
+  * Every console or verification step uses `BEFORE YOU RUN → DO → EXPECT → Paste: → Observed:`.
+  * Cautions precede the command they guard.
+  * `Observed:` stays blank until real output is pasted or recorded. Never pre-fill `Observed:`.
+  * **Negative-Capable Checks:** Every verification must specify what failure looks like (`Rival-Hypothesis Test`).
+* **Step Chaining:** Up to 5 contiguous SBS steps may chain in one session before closing with `close-project.py`.
+
+## X. Capture Ladder
+* **Tier 1 (Capture):** Raw session notes, console pastes, and observations.
+* **Tier 2 (Record):** Validated project logs, `memory_dir` topic records, and `overlay/personality/` updates.
+* **Tier 3 (Model/Law):** Promoted governance rules (`AGENTS.md`, `.agents/rules/`, `docs/`).
+
+Load sentinel (probe only; keep as the last line): SENTINEL-WORKFLOW-2mod1f06

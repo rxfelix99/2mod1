@@ -1,0 +1,15 @@
+<!-- DTG: 202611180927 -->
+# Memory Router (`2mod1`)
+
+*Hard cap: ≤ 17,000 B (`wc -c`). Keep this router lean; route detailed rules into `INDEX_*.md` and topic records.*
+
+## Entry Indexes
+- [Method & Epistemics](INDEX_method.md) — evidence scope, discriminating checks, peer review, watch turnover
+- [Tooling & Harness](INDEX_tooling.md) — harness loading budgets, quota tripwires, personality extraction (`P1`–`P7`)
+
+## Core Damage-Prevention Rules
+1. **Facts are retrieved, not recalled:** Cite the store read in-session, or mark `[inferred]`.
+2. **Checks must discriminate:** Answer *"if the rival explanation were true, this test would show ___"* before running.
+3. **One writer at a time (`2mod`):** Check `scripts/watch.py --status` before writing shared memory or corpus.
+4. **Never sweep `~/.claude` or `~/.gemini`:** Read only explicit, user-named or configured paths.
+5. **Respect physical byte caps:** `MEMORY.md` ≤ `17,000 B`, `INDEX_*.md` ≤ `24,000 B`, `personality/*.md` ≤ `8,000 B`, always-on total ≤ `55,000 B`.
