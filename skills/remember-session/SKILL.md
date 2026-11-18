@@ -9,7 +9,7 @@ metadata:
 ---
 # Remember Session
 
-1. Check write authority via `python3 scripts/watch.py --check-writer <agent>`.
+1. Verify setup and write authority via `python3 scripts/watch.py --check-writer <agent>` (refuses on a raw clone until `python3 scripts/setup-2mod1.py` initializes `overlay/`).
 2. Check `git -C <memory_dir> status` (stop if unexpected dirt exists).
 3. Route durable lessons to `<memory_dir>` (`INDEX_*.md` + topic record), keeping `MEMORY.md` ≤ `17,000 B` and every index bullet ≤ `400 B` (4-class compression test on any trim).
 4. **Only if the user explicitly requests personality extraction**, run `python3 scripts/extract-personality.py --agent <exec_a|exec_b> --transcript <path>` (fail-closed; never sweep `~/.claude` or `~/.gemini`) and update only your own `overlay/personality/exec_{a,b}.md` (`≤ 8,000 B`).

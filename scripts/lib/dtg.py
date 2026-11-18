@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202611180928 | STATUS: CURRENT
+# DTG: 202611180948 | STATUS: CURRENT
 from __future__ import annotations
 
 import re
@@ -7,6 +7,8 @@ from datetime import datetime
 from pathlib import Path
 
 MD_DTG_RE = re.compile(r"^<!--\s*DTG:\s*(\d{12})\s*-->")
+H1_DTG_RE = re.compile(r"^#\s+.*\((\d{12})\)")
+YAML_DTG_RE = re.compile(r'^\s*dtg:\s*"?(\d{12})"?\s*$')
 SCRIPT_DTG_RE = re.compile(r"^#\s*DTG:\s*(\d{12})\s*\|\s*STATUS:\s*CURRENT\b")
 
 
@@ -24,10 +26,12 @@ def extract_dtg_from_text(text: str, is_script: bool = False) -> str | None:
             if m:
                 return m.group(1)
         return None
-    for line in lines[:5]:
-        m = MD_DTG_RE.match(line.strip())
-        if m:
-            return m.group(1)
+    for line in lines[:15]:
+        s = line.strip()
+        for rx in (MD_DTG_RE, H1_DTG_RE, YAML_DTG_RE):
+            m = rx.match(s)
+            if m:
+                return m.group(1)
     return None
 
 

@@ -27,6 +27,7 @@
 * **Agentic Data Spare, Shared Banks Comprehensive:** Harness bootstraps (`CLAUDE.md`, `GEMINI.md`) hold only harness-specific mechanics. Durable lessons and rules belong in `memory_dir` (`INDEX_*.md` + topic records).
 * **Four-Class Compression Test:** Remove a rule from `AGENTS.md` or bootstraps only if it belongs to one of four classes, naming the class: (a) **vestigial** (retired regime); (b) **derivable** (capable agent follows unprompted — never applies to shared memory banks); (c) **duplicated** (stated in full elsewhere — replace with a pointer, except hard stops); (d) **one-off** (single incident — move to a memory record). Every removal is a live experiment: if the failure recurs, restore the line.
 * **Memory Commit Discipline (`memory_dir`):**
+  0. Run `python3 scripts/setup-2mod1.py` before curating memory or projects so `memory_dir` and `projects_dir` resolve to git-ignored `overlay/` rather than tracked skeleton directories.
   1. Check `git -C <memory_dir> status` before editing; stop and report unexpected dirt.
   2. One commit per logical change; stage files by name, never `git add -A` or `git add .`.
   3. Commit subject starts with the agent's configured prefix (`solon: ` or `scipio: `).
@@ -52,7 +53,7 @@
 * **Tags:** Controlled category/workflow tags use `::` (`::artifact`, `::project`, `::current`, `::on-deck`, `::on-hold`, `::archive`), programs/arcs use `%` (`%<arc>`), projects use `##` (`##<slug>`), and years use `^YYYY`.
 * **Scripts:** `verb-noun` with hyphens (`open-project.py`, `sync-skills.py`).
 * **Artifacts:** `noun_modifier` with underscores (`sample_onboarding_plan.md`).
-* **Header DTG Invariant:** Scripts carry `# DTG: YYYYMMDDhhmm | STATUS: CURRENT` on line 2 (under `#!`). Markdown documents carry `<!-- DTG: YYYYMMDDhhmm -->` on line 1.
+* **Header DTG Invariant:** Scripts carry `# DTG: YYYYMMDDhhmm | STATUS: CURRENT` on line 2 (under `#!`). Markdown documents carry `<!-- DTG: YYYYMMDDhhmm -->` on line 1, except governance files (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, which carry `(YYYYMMDDTTTT)` in their H1) and YAML-frontmatter files (`.agents/rules/*.md`, `skills/*/SKILL.md`, `memory/*.md`, which carry `metadata.dtg`, H1 `(YYYYMMDDTTTT)`, or `<!-- DTG -->` after frontmatter).
 * **Skill Frontmatter:** Canonical skills in `skills/<name>/SKILL.md` declare `name`, quoted `description`, `harness: "both" | "agy" | "claude"`, and `metadata.dtg`.
 
 Load sentinel (probe only; keep as the last line): SENTINEL-AGENTS-2mod1a01

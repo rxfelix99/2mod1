@@ -49,7 +49,7 @@ def main(argv: list[str] | None = None) -> int:
     group.add_argument("--check-writer", dest="check_writer", help="Exit 0 if agent may write.")
     args = parser.parse_args(argv)
 
-    root, cfg, _ = load_config()
+    root, cfg, overlay_toml = load_config()
     mode = cfg.get("workspace", {}).get("mode", "1mod")
     agents = cfg.get("agents", {})
     a_name = agents.get("exec_a_name", "Solon")
@@ -85,6 +85,9 @@ def main(argv: list[str] | None = None) -> int:
         active = hits[0][1] if hits else "none"
 
     if args.check_writer is not None:
+        if overlay_toml is None:
+            print("SETUP_REQUIRED: run python3 scripts/setup-2mod1.py before writing to memory/ or projects/", file=sys.stderr)
+            return 1
         candidate = resolve_agent_alias(args.check_writer, cfg)
         if candidate is None or candidate == "none":
             print(f"DENIED: unknown or none writer {args.check_writer!r} (active={active})")

@@ -47,7 +47,7 @@ class TestPersonalityP1P7(unittest.TestCase):
         self.assertEqual(data["turns"][1]["text"], "Watch state is Solon.")
 
     def test_agy_synthetic_requires_workspace_confirm(self) -> None:
-        fx = REPO_ROOT / "tests" / "fixtures" / "agy_1_5_10_synthetic.jsonl"
+        fx = REPO_ROOT / "tests" / "fixtures" / "agy_1_5_11_synthetic.jsonl"
         fail = subprocess.run(
             [sys.executable, str(REPO_ROOT / "scripts" / "extract-personality.py"), "--agent", "exec_a", "--transcript", str(fx)],
             cwd=str(REPO_ROOT),

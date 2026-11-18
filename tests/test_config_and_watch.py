@@ -46,6 +46,14 @@ class TestConfigAndWatch(unittest.TestCase):
             self.assertEqual(proc.returncode, 2)
             self.assertIn("DUPLICATE_WATCH_MARKER", proc.stderr)
 
+    def test_raw_clone_check_writer_requires_setup(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp) / "ws"
+            shutil.copytree(REPO_ROOT, ws, ignore=shutil.ignore_patterns(".git", "overlay", ".2mod1", ".claude/skills", ".agents/skills"))
+            proc = subprocess.run([sys.executable, str(ws / "scripts" / "watch.py"), "--check-writer", "scipio"], cwd=str(ws), capture_output=True, text=True)
+            self.assertEqual(proc.returncode, 1)
+            self.assertIn("SETUP_REQUIRED", proc.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()
