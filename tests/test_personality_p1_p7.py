@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202611180938 | STATUS: CURRENT
+# DTG: 202611211146 | STATUS: CURRENT
 from __future__ import annotations
 
 import json
@@ -76,6 +76,24 @@ class TestPersonalityP1P7(unittest.TestCase):
         data = json.loads(ok.stdout)
         self.assertEqual(data["human_turns"], 1)
         self.assertEqual(data["turns"][0]["text"], "Check the memory bank caps.")
+
+    def test_starter_templates_pass_check_cap(self) -> None:
+        import shutil
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp) / "ws"
+            shutil.copytree(REPO_ROOT, ws, ignore=shutil.ignore_patterns(".git", "overlay", ".2mod1", ".claude/skills", ".agents/skills"))
+            subprocess.run([sys.executable, str(ws / "scripts" / "setup-2mod1.py"), "--mode", "2mod"], cwd=str(ws), check=True, capture_output=True)
+            for agent in ("exec_a", "exec_b"):
+                proc = subprocess.run(
+                    [sys.executable, str(ws / "scripts" / "extract-personality.py"), "--agent", agent, "--check-cap"],
+                    cwd=str(ws),
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+                self.assertIn("CAP_OK", proc.stdout)
 
 
 if __name__ == "__main__":

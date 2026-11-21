@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202611180937 | STATUS: CURRENT
+# DTG: 202611211146 | STATUS: CURRENT
 from __future__ import annotations
 
 import shutil
@@ -53,6 +53,16 @@ class TestConfigAndWatch(unittest.TestCase):
             proc = subprocess.run([sys.executable, str(ws / "scripts" / "watch.py"), "--check-writer", "scipio"], cwd=str(ws), capture_output=True, text=True)
             self.assertEqual(proc.returncode, 1)
             self.assertIn("SETUP_REQUIRED", proc.stderr)
+
+    def test_setup_switches_existing_mode_to_2mod(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp) / "ws"
+            shutil.copytree(REPO_ROOT, ws, ignore=shutil.ignore_patterns(".git", "overlay", ".2mod1", ".claude/skills", ".agents/skills"))
+            p1 = subprocess.run([sys.executable, str(ws / "scripts" / "setup-2mod1.py"), "--mode", "1mod", "--harness", "claude"], cwd=str(ws), capture_output=True, text=True)
+            self.assertEqual(p1.returncode, 0, p1.stderr)
+            p2 = subprocess.run([sys.executable, str(ws / "scripts" / "setup-2mod1.py"), "--mode", "2mod"], cwd=str(ws), capture_output=True, text=True)
+            self.assertEqual(p2.returncode, 0, p2.stderr)
+            self.assertIn("mode=2mod", p2.stdout)
 
 
 if __name__ == "__main__":

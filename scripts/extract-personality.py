@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202611180932 | STATUS: CURRENT
+# DTG: 202611211146 | STATUS: CURRENT
 from __future__ import annotations
 
 import argparse
@@ -11,7 +11,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from lib.config import load_config, resolve_path  # noqa: E402
 
-LEDGER_LINE_RE = re.compile(r"✗\s*\d+×\s*·\s*✓\s*\d+×")
+LEDGER_LINE_RE = re.compile(r"✗\s*\d+×`?\s*·\s*`?✓\s*\d+×")
 SYSTEM_REMINDER_RE = re.compile(r"<system-reminder>.*?</system-reminder>", re.DOTALL)
 USER_REQUEST_RE = re.compile(r"<USER_REQUEST>(.*?)</USER_REQUEST>", re.DOTALL)
 NOISE_PREFIXES = (

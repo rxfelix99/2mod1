@@ -1,13 +1,12 @@
-<!-- DTG: 202611180934 -->
+<!-- DTG: 202611211146 -->
 # Chapter 2 — Installation and Setup
 
 ## 2.1 Prerequisites
 On a standard macOS node:
-- `git` (2.30+)
-- `python3` (3.9+ with SQLite FTS5; stock macOS `/usr/bin/python3` 3.9.6 works)
+- `git` (2.30+) and `python3` (3.9+ with SQLite FTS5; stock macOS `/usr/bin/python3` 3.9.6 via Xcode Command Line Tools works)
 - At least one consumer harness:
-  - **Claude Code** (`claude`, \$20/month Claude Pro) for `Scipio` (`exec_b`), or
-  - **Google Antigravity** (`agy`, \$20/month Google AI Pro) for `Solon` (`exec_a`), or both for `2mod` mode.
+  - **Claude Code CLI** (`claude`, \$20/month Claude Pro; `curl -fsSL https://claude.ai/install.sh | bash`, ensure `~/.local/bin` is on `PATH`) for `Scipio` (`exec_b`), or
+  - **Google Antigravity CLI** (`agy`, \$20/month Google AI Pro; `curl -fsSL https://antigravity.google/cli/install.sh | bash` — `2mod1` scripts invoke the CLI directly; the Antigravity desktop App is optional) for `Solon` (`exec_a`), or both for `2mod` mode.
 
 ## 2.2 Clone and Initialize
 

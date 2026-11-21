@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-# DTG: 202611180930 | STATUS: CURRENT
+# DTG: 202611211146 | STATUS: CURRENT
 from __future__ import annotations
 
 import argparse
+import re
 import shutil
 import subprocess
 import sys
@@ -29,8 +30,8 @@ def init_memory_git_repo(mem_dir: Path) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Initialize git-ignored overlay/, skills, and FTS5 index.")
-    parser.add_argument("--mode", choices=["1mod", "2mod"], default="1mod", help="Execution mode.")
-    parser.add_argument("--harness", choices=["claude", "agy"], default="claude", help="Default harness in 1mod.")
+    parser.add_argument("--mode", choices=["1mod", "2mod"], default=None, help="Execution mode (default: 1mod on initial setup).")
+    parser.add_argument("--harness", choices=["claude", "agy"], default=None, help="Default harness in 1mod (default: claude on initial setup).")
     parser.add_argument("--with-example-overlay", action="store_true", help="Copy overlay.example/ files.")
     parser.add_argument("--check", action="store_true", help="Run verification without mutating overlay/.")
     args = parser.parse_args(argv)
@@ -53,13 +54,15 @@ def main(argv: list[str] | None = None) -> int:
                     shutil.copy2(item, dest)
 
         ovl_toml = overlay_root / "2mod1.overlay.toml"
+        init_mode = args.mode or "1mod"
+        init_harness = args.harness or "claude"
         if not ovl_toml.exists():
             dtg = now_dtg()
             ovl_toml.write_text(
                 f"# DTG: {dtg}\n"
                 "[workspace]\n"
-                f'mode = "{args.mode}"\n'
-                f'default_harness = "{args.harness}"\n\n'
+                f'mode = "{init_mode}"\n'
+                f'default_harness = "{init_harness}"\n\n'
                 "[paths]\n"
                 'memory_dir = "overlay/memory"\n'
                 'personality_dir = "overlay/personality"\n'
@@ -68,6 +71,13 @@ def main(argv: list[str] | None = None) -> int:
                 'watch_marker_file = "overlay/WATCH.md"\n',
                 encoding="utf-8",
             )
+        elif args.mode is not None or args.harness is not None:
+            toml_text = ovl_toml.read_text(encoding="utf-8")
+            if args.mode is not None:
+                toml_text = re.sub(r'(?m)^mode\s*=\s*"[^"]*"', f'mode = "{args.mode}"', toml_text)
+            if args.harness is not None:
+                toml_text = re.sub(r'(?m)^default_harness\s*=\s*"[^"]*"', f'default_harness = "{args.harness}"', toml_text)
+            ovl_toml.write_text(toml_text, encoding="utf-8")
 
         # Copy personality templates if slots absent
         exec_a_dst = overlay_root / "personality" / "exec_a.md"
