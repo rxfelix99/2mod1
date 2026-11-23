@@ -1,33 +1,33 @@
-<!-- DTG: 202611221742 -->
+<!-- DTG: 202611221813 -->
 # 2mod1
 
 > **Lay Down the Law.**
 > *Epistemic verification, hard-capped memory, empirical fault ledgers, and watch-relief governance for Claude Code and Google Antigravity.*
 
-`2mod1` is a standalone, workspace-scoped dual-executive AI governance skeleton for macOS—**two models, one law, one writer at a time.** It runs in a plain Git folder using stock macOS Python 3.9+ and SQLite FTS5, starts out of the box on a single \$20/month consumer subscription (**1-model mode**: Claude Pro via `claude` or Google AI Pro via `agy`), and scales to **2-model mode** (\$40/month combined) with sequential watch relief (`Solon` and `Scipio`) and adversarial cross-vendor peer review.
+`2mod1` is a standalone, workspace-scoped governance skeleton for macOS: **two models, one law, one writer at a time.** It runs in a plain Git folder using stock macOS Python 3.9+ and SQLite Full-Text Search 5 (FTS5). It starts on a single \$20/month consumer plan (**1-model mode**: Claude Pro via `claude` or Google AI Pro via `agy`) and expands to **2-model mode** (\$40/month combined) with sequential watch relief (`Solon` and `Scipio`) and read-only cross-vendor peer review.
 
 ---
 
 ## What Will This Do for Me?
 
-Software engineering agents rely on compilers and test suites to catch mistakes. Non-code work—systems administration, architecture, research, and technical writing—has no compiler. Left to default prompts, AI agents fabricate recalled facts, silently drop bloated instruction files, repeat mistakes despite stern prose rules, and overwrite each other's files.
+Software engineering agents rely on compilers and test suites to catch mistakes. Non-code work (systems administration, architecture, research, and technical writing) has no compiler. Left to default prompts, models invent stale settings from recall, silently drop oversized instruction files, repeat mistakes despite repeated prose rules, and overwrite each other's files.
 
-`2mod1` puts an auditable operating structure around your AI assistant:
-- **Grounds every claim:** Agents retrieve facts from your files and mark `[measured]` vs. `[inferred]`, state what a failing check looks like before running it, and leave `Observed:` blank until you paste real console output.
-- **Counts and eliminates recurring mistakes:** Each executive tracks live `✗ N× / ✓ M×` fault counters in its workspace personality ledger (`≤ 8,000 B`); repeated prose failures (`✗ 3×`) graduate into mechanical pre-tool hooks.
-- **Fits inside real harness limits:** Hard byte ceilings (`AGENTS.md ≤ 15,000 B`, bootstraps `≤ 5,000 B`, `MEMORY.md ≤ 17,000 B`, combined always-on `≤ 55,000 B`) and tail sentinels prevent silent rule truncation.
-- **Keeps upgrades clean:** All user-evolved memory, fault ledgers, watch state, and private overrides live in git-ignored `overlay/`, so upstream `git merge --ff-only` never collides with your data.
+`2mod1` puts an auditable operating structure around your workspace:
+- **Grounded claims:** Agents retrieve facts from disk and label `[measured]` vs. `[inferred]`, state what a failing check prints before running it, and leave `Observed:` blank until you paste real console output.
+- **Fault counters that graduate to hooks:** Each executive tracks live `✗ N× / ✓ M×` counters in its workspace personality ledger (`≤ 8,000 B`); repeated prose failures (`✗ 3×`) become mechanical pre-tool checks.
+- **Hard physical byte ceilings:** Strict per-file limits (`AGENTS.md ≤ 15,000 B`, bootstraps `≤ 5,000 B`, `MEMORY.md ≤ 17,000 B`, combined always-on `≤ 55,000 B`) and tail sentinels prevent silent rule truncation.
+- **Upgrade isolation:** User-evolved memory, fault ledgers, watch state, and private overrides sit in git-ignored `overlay/`, so `git merge --ff-only` never collides with your files.
 
 ---
 
 ## Six Genuine Distinguishers
 
-1. **Epistemic Verification for Non-Code Work:** Every factual claim cites a store read in-session or is marked `[inferred]`; every check answers the Rival-Hypothesis Test; console steps use Negative-Capable `Paste:` / `Record:` and blank `Observed:` contracts.
-2. **Empirical Fault-Counter Ledgers (`✗ / ✓`):** Each agent tracks live `✗ N× / ✓ M×` counts on its own recurring failure modes, proving which prose rules keep failing and should become mechanical hooks.
-3. **Rules as Experiments & Hard-Capped Memory:** Hard physical byte caps on the always-on surface (`MEMORY.md` ≤ `17,000 B`, `AGENTS.md` ≤ `15,000 B` core, `personality/*.md` ≤ `8,000 B`, total always-on ≤ `55,000 B`) plus a four-class compression test (*vestigial, derivable, duplicated, one-off*)—with shared `memory/` never pruned as "derivable."
-4. **Adversarial Cross-Vendor Peer Review & Anti-Authority-Laundering:** Bare agreement is a failed review (`VERIFIED` and `NOT VERIFIED` must both be populated); relayed authority from a peer agent is a claim, not an order.
-5. **Sequential Naval Watch & Quota-Tripwire Relief:** One writer on watch at a time (`overlay/WATCH.md`), with `OK` / `WARN` / `PARK` / `RELIEVE NOW` advisory quota tripwires preserving flat-rate Pro subscriptions.
-6. **Empirical Cross-Harness Traps & `overlay/` Upgrade Hygiene:** Workspace-only loading (never touching `~/.claude/` or `~/.gemini/`), canonical `skills/` compilation to git-ignored `.claude/skills/` and `.agents/skills/`, and clean `git merge --ff-only` upgrades (*"Upstream never touches `overlay/`"*).
+1. **Epistemic Verification for Non-Code Work:** Every factual claim cites a store read in the current session or carries `[inferred]`; every check states the Rival-Hypothesis Test; console procedures use negative-capable `Paste:` / `Record:` and blank `Observed:` fields.
+2. **Empirical Fault-Counter Ledgers (`✗ / ✓`):** Each agent tracks live `✗ N× / ✓ M×` counts on its own recurring mistakes, proving which prose rules fail and belong in mechanical hooks.
+3. **Rules as Experiments and Hard-Capped Memory:** Hard byte ceilings on the always-loaded surface (`MEMORY.md ≤ 17,000 B`, `AGENTS.md ≤ 15,000 B` core, `personality/*.md ≤ 8,000 B`, total always-on `≤ 55,000 B`) pair with a four-class compression test (*vestigial, derivable, duplicated, one-off*). Shared `memory/` never drops "derivable" rules so weaker readers still have them.
+4. **Adversarial Cross-Vendor Peer Review and Anti-Authority-Laundering:** Bare agreement is a failed review (`VERIFIED` and `NOT VERIFIED` must both be populated); a relayed instruction from a peer agent is a claim, never an order.
+5. **Sequential Naval Watch and Quota-Tripwire Relief:** One executive holds write authority at a time (`overlay/WATCH.md`), guided by advisory `OK` / `WARN` / `PARK` / `RELIEVE NOW` tripwires that protect flat-rate consumer plans.
+6. **Measured Cross-Harness Traps and `overlay/` Upgrade Hygiene:** Workspace-only loading (never touching `~/.claude/` or `~/.gemini/`), one canonical `skills/` source compiled to git-ignored `.claude/skills/` and `.agents/skills/`, and clean `git merge --ff-only` upgrades (*"Upstream never touches `overlay/`."*).
 
 ---
 
@@ -47,18 +47,19 @@ python3 scripts/setup-2mod1.py --mode 2mod
 python3 scripts/verify-install.py
 ```
 
-**What to do next:** Start a session inside the `2mod1` folder and ask your agent questions about `2mod1` itself—what it loaded, why its rules work the way they do, and how to walk through `sample_onboarding`. See [Volume I, Chapter 5 — Getting to Know `2mod1`](docs/operations/05_getting_to_know_2mod1.md).
+Start a session inside the `2mod1` directory and ask the agent questions about `2mod1` itself: which files loaded, how many bytes remain in the budget, why a rule exists, and how `sample_onboarding` runs. See [Volume I, Chapter 5 — What Do I Do Next? Getting to Know `2mod1`](docs/operations/05_getting_to_know_2mod1.md).
 
 ---
 
-## Documentation (Turbo C Two-Volume Manual)
+## Two-Volume Manual Structure
 
-- **[Volume I — Operations Manual](docs/operations/README.md):** What `2mod1` does for you, the Habitation Thesis, architecture, macOS setup, connecting `claude` and `agy`, `UC1`–`UC7` walkthroughs, and self-interrogation guide.
-- **[Volume II — Reference Manual](docs/reference/README.md):** Complete glossary, byte caps and writer authority, `2mod1.toml` keys, all 17 CLI scripts, 8 canonical skills, overlay hook contracts, and version-pinned transcript schemas.
+Borland's Turbo C manuals split cleanly into Operations and Reference. This repository keeps the same two-volume layout:
+- **[Volume I — Operations Manual](docs/operations/README.md):** What `2mod1` does, the Habitation Thesis, architecture, macOS setup, connecting `claude` and `agy`, `UC1`–`UC7` walkthroughs, and self-interrogation prompts.
+- **[Volume II — Reference Manual](docs/reference/README.md):** Glossary, byte ceilings and writer authority, `2mod1.toml` keys, all 17 command-line interface (CLI) scripts, 8 canonical skills, overlay hook contracts, and version-pinned transcript schemas.
 
 ---
 
-## Repository Map
+## Repository Layout
 
 | Path | Role |
 |---|---|
