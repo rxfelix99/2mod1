@@ -2,10 +2,10 @@
 trigger: model_decision
 description: "2mod1 shared law §XIV: Task delegation, cross-model Executive Peer Review, and anti-authority-laundering."
 ---
-# 2mod1 shared law — §XIV: Task Delegation & Peer Review (202611180925)
+# 2mod1 shared law — §XIV: Task Delegation & Peer Review (202611221738)
 
 ## XIV. Task Delegation & Cross-Model Peer Review
-* **Orchestrator Discipline:** The on-watch exec stays the orchestrator and sole writer unless an authorized seed prompt explicitly grants temporary write authority.
+* **Orchestrator Discipline:** The on-watch exec stays the orchestrator and sole writer unless an authorized seed prompt explicitly grants temporary write authority. Where a harness hook blocks off-watch commits to shared memory banks, off-watch seed grants run **stage-and-verify only** (writing staged proposals to `tmp/<job>/`), leaving final apply and commit to the on-watch exec.
 * **Executive Peer Review (`2mod` mode):**
   * Run `python3 scripts/peer-review.py <artifact_path> --topic <slug>` to invoke the off-watch exec headlessly in read-only plan mode (`Use NO tools; reason from the text only`).
   * Both `VERIFIED` and `NOT VERIFIED` sections must be non-empty (Anti-Sycophancy Gate).

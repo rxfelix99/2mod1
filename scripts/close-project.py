@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202611180931 | STATUS: CURRENT
+# DTG: 202611221738 | STATUS: CURRENT
 from __future__ import annotations
 
 import argparse
@@ -36,14 +36,14 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     sn = args.step.strip()
-    if not log_p.is_file() or sn not in log_p.read_text(encoding="utf-8"):
-        errors.append(f"LOG_MISSING_STEP: {sn} not documented in {log_p.name}")
+    if not log_p.is_file() or not re.search(rf"^##\s+.*\b{re.escape(sn)}\b", log_p.read_text(encoding="utf-8"), re.MULTILINE):
+        errors.append(f"LOG_MISSING_STEP: {sn} lacks a level-2 heading in {log_p.name}")
 
     if not plan_p.is_file():
         errors.append(f"MISSING_PLAN: {plan_p.name}")
     else:
         plan_text = plan_p.read_text(encoding="utf-8")
-        if not re.search(rf"^- {re.escape(sn)}\.\s+✅", plan_text, re.MULTILINE):
+        if not re.search(rf"^- {re.escape(sn)}[.:]\s+✅", plan_text, re.MULTILINE):
             errors.append(f"PLAN_NOT_MARKED_DONE: {sn} lacks ✅ in {plan_p.name}")
 
     if not sbs_p.is_file():

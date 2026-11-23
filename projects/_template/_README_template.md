@@ -1,5 +1,5 @@
-<!-- DTG: 202611180927 -->
-<!-- template: 2mod1-v1 -->
+<!-- DTG: 202611221738 -->
+<!-- template: 2mod1-v2 -->
 # Project: <slug>
 
 **Goal:** <One-sentence objective and exit criterion.>

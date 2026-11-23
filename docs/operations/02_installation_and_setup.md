@@ -1,12 +1,12 @@
-<!-- DTG: 202611211146 -->
+<!-- DTG: 202611221742 -->
 # Chapter 2 — Installation and Setup
 
 ## 2.1 Prerequisites
-On a standard macOS node:
-- `git` (2.30+) and `python3` (3.9+ with SQLite FTS5; stock macOS `/usr/bin/python3` 3.9.6 via Xcode Command Line Tools works)
-- At least one consumer harness:
+On a standard macOS node (`macOS 13.0+`):
+- `git` (`2.30+`) and `python3` (`3.9+` with SQLite FTS5 enabled; stock macOS `/usr/bin/python3` `3.9.6` via Xcode Command Line Tools works with zero Homebrew packages).
+- At least one consumer CLI harness:
   - **Claude Code CLI** (`claude`, \$20/month Claude Pro; `curl -fsSL https://claude.ai/install.sh | bash`, ensure `~/.local/bin` is on `PATH`) for `Scipio` (`exec_b`), or
-  - **Google Antigravity CLI** (`agy`, \$20/month Google AI Pro; `curl -fsSL https://antigravity.google/cli/install.sh | bash` — `2mod1` scripts invoke the CLI directly; the Antigravity desktop App is optional) for `Solon` (`exec_a`), or both for `2mod` mode.
+  - **Google Antigravity CLI** (`agy`, \$20/month Google AI Pro; `curl -fsSL https://antigravity.google/cli/install.sh | bash` — `2mod1` scripts invoke the CLI directly; the Antigravity desktop app is optional) for `Solon` (`exec_a`), or both for `2mod` mode.
 
 ## 2.2 Clone and Initialize
 
@@ -20,19 +20,21 @@ python3 scripts/setup-2mod1.py --mode 1mod --harness claude
 *(Pass `--mode 2mod` if both `claude` and `agy` are installed; pass `--with-example-overlay` to copy `overlay.example/` into `overlay/`.)*
 
 **EXPECT:**
-- `SYNCED:` skill count printed.
+- `SYNCED:` skill count printed (`16` rendered files from `8` canonical skills).
 - `FTS5_INDEX_OK:` document count printed.
 - `VERIFY_OK:` byte totals and `fts5=True` printed.
 - `git status --short` returns **empty** output.
 
 ## 2.3 What `setup-2mod1.py` Creates
-- `overlay/2mod1.overlay.toml` — local mode and path overrides.
+- `overlay/2mod1.overlay.toml` — local mode and path overrides (`memory_dir`, `projects_dir`, `personality_dir`, `reviews_dir`, `watch_marker_file`).
 - `overlay/WATCH.md` — single active `**On watch: <Agent>**` marker.
 - `overlay/personality/exec_a.md` and `exec_b.md` — copied from `personality/{solon,scipio}.template.md`.
 - `overlay/memory/` — initialized as its own local git repository seeded from `memory/`.
 - `overlay/projects/` — seeded with `_template/` and `sample_onboarding/`.
 - `.claude/skills/` and `.agents/skills/` — compiled from `skills/` (plus `overlay/skills/` if present).
-- `.2mod1/index.sqlite3` — deterministic SQLite FTS5 search index.
+- `.2mod1/index.sqlite3` — deterministic SQLite FTS5 search index over `docs/`, `memory_dir`, `projects_dir`, and `overlay/`.
+
+Re-running `setup-2mod1.py --mode 2mod` (or `--harness agy`) on an existing installation updates `overlay/2mod1.overlay.toml` without overwriting your evolved `overlay/memory/`, `overlay/personality/`, or `overlay/projects/`.
 
 ## 2.4 Verifying Sentinels and Caps
 
@@ -40,4 +42,20 @@ python3 scripts/setup-2mod1.py --mode 1mod --harness claude
 ```bash
 python3 scripts/verify-install.py
 ```
-**EXPECT:** Exit code `0`, `VERIFY_OK`, combined always-on bytes `≤ 55000`, and `fts5=True`.
+**EXPECT:** Exit code `0`, `VERIFY_OK`, combined always-on bytes `≤ 55000`, expanded `GEMINI.md` + includes `≤ 24000`, skill parity `OK`, and `fts5=True`.
+
+## 2.5 Clean-Mac Verification Baseline (`S3.1`)
+`2mod1` was verified end-to-end inside a fresh Tart `2.42.0` macOS `27.2` (`26B123`) virtual machine configured with stock Gatekeeper (`spctl --global-enable`), standard passworded `sudo`, no Homebrew, and no pre-existing `~/.claude/` or `~/.gemini/` directories:
+- Stock Xcode Command Line Tools provided `git 2.54.0` and `/usr/bin/python3` (`3.9.6`, SQLite `3.54.0` FTS5).
+- Under `claude 2.1.330` (Claude Pro) and `agy 1.5.14` (Google AI Pro), `setup-2mod1.py --mode 2mod` yielded `12,186 B` always-on bytes for Claude and `12,405 B` for Antigravity, with empty `git status --short`.
+- Tool-free sentinel probes returned `5/5` expected sentinels in Claude Code and `6/6` in Antigravity, and `claude /context` confirmed strictly workspace-scoped loading (`6` workspace memory files at `5.3k` tokens and `38` skills = `8` workspace skills + Claude Code built-ins at `6.1k` tokens, zero host files).
+
+## 2.6 Safe Upstream Upgrades
+Because all mutable user state lives inside git-ignored `overlay/`:
+```bash
+git status --short          # Expect: empty
+git pull --ff-only origin main
+python3 scripts/sync-skills.py
+python3 scripts/verify-install.py
+```
+If upstream added scripts or updated law, `git pull --ff-only` updates the skeleton cleanly without touching `overlay/`.

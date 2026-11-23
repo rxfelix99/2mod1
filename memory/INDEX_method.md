@@ -1,4 +1,4 @@
-<!-- DTG: 202611180927 -->
+<!-- DTG: 202611221743 -->
 # Method & Epistemics Index
 
 *Hard cap: ≤ 24,000 B (`wc -c`); each entry bullet ≤ 400 B.*
@@ -8,5 +8,5 @@
 - [A confirmation must be able to come out NEGATIVE](feedback_confirmation_must_discriminate.md) — finish *"if the rival were true, this test would show ___"* before running a check
 
 ## Multi-Agent Governance
-- [Executive Peer Review protocol](reference_peer_review_protocol.md) — headless read-only critique contract (`VERIFIED` + `NOT VERIFIED`) and anti-authority-laundering
-- [Watch turnover record](project_watch_turnover.md) — `i-am-ready-to-be-relieved` / `i-relieve-you` handoff state and checklist (`2mod` mode)
+- [Executive Peer Review protocol](reference_peer_review_protocol.md) — `scripts/peer-review.py`: headless read-only critique contract (`VERIFIED` + `NOT VERIFIED`) and anti-authority-laundering
+- [Watch turnover record](project_watch_turnover.md) — `scripts/watch.py`: `i-am-ready-to-be-relieved` / `i-relieve-you` handoff state and checklist (`2mod` mode)

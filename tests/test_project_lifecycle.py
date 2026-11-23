@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202611180937 | STATUS: CURRENT
+# DTG: 202611221740 | STATUS: CURRENT
 from __future__ import annotations
 
 import shutil
@@ -37,6 +37,22 @@ class TestProjectLifecycle(unittest.TestCase):
 
             cl_ok = subprocess.run([sys.executable, str(ws / "scripts" / "close-project.py"), "sample_onboarding", "--step", "S0"], cwd=str(ws), capture_output=True, text=True)
             self.assertEqual(cl_ok.returncode, 0, cl_ok.stderr)
+
+    def test_audit_accepts_record_contract_and_flags_missing_goal(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp) / "ws"
+            shutil.copytree(REPO_ROOT, ws, ignore=shutil.ignore_patterns(".git", "overlay", ".2mod1", ".claude/skills", ".agents/skills"))
+            pdir = ws / "projects" / "sample_onboarding"
+            sbs_p = pdir / "sample_onboarding_sbs.md"
+            sbs_p.write_text(sbs_p.read_text(encoding="utf-8").replace("**Paste:**", "**Record:**"), encoding="utf-8")
+            au_ok = subprocess.run([sys.executable, str(ws / "scripts" / "audit-project.py"), "sample_onboarding"], cwd=str(ws), capture_output=True, text=True)
+            self.assertEqual(au_ok.returncode, 0, au_ok.stdout + au_ok.stderr)
+
+            readme_p = pdir / "_README_sample_onboarding.md"
+            readme_p.write_text(readme_p.read_text(encoding="utf-8").replace("**Goal:**", "Goal:"), encoding="utf-8")
+            au_fail = subprocess.run([sys.executable, str(ws / "scripts" / "audit-project.py"), "sample_onboarding"], cwd=str(ws), capture_output=True, text=True)
+            self.assertEqual(au_fail.returncode, 1)
+            self.assertIn("GOAL_MISSING", au_fail.stdout)
 
 
 if __name__ == "__main__":

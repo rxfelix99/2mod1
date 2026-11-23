@@ -2,11 +2,11 @@
 trigger: model_decision
 description: "2mod1 shared law §IV-A, §IV-A-1: Project store contract, open-project.py, Rule 10 currency audit, Rule 11 durable facts, and archiving sequence."
 ---
-# 2mod1 shared law — §IV-A, §IV-A-1: Projects & Artifact Storage (202611180925)
+# 2mod1 shared law — §IV-A, §IV-A-1: Projects & Artifact Storage (202611221738)
 
 ## IV-A. Projects: Configured Project Store Contract
 1. **Single Authoritative Store:** Projects live in the configured project store (`projects_dir` in `2mod1.toml` / `overlay/2mod1.overlay.toml`, or `[stores]` custom command hooks when `project_store = "custom"`). Never maintain a shadow copy.
-2. **Opening a Project:** Always run `python3 scripts/open-project.py <slug>` first. It verifies template conformance (`_README_<slug>.md`, `<slug>_plan.md`, `<slug>_sbs.md`, `<slug>_log.md`), DTG headers, local wikilinks, plan-index ↔ SBS `SN` agreement, `Paste:`/`Observed:` contracts, and `Run on:` lines.
+2. **Opening a Project:** Always run `python3 scripts/open-project.py <slug>` first. It verifies template conformance (`_README_<slug>.md` with a one-line `**Goal:**` summary, `<slug>_plan.md` with unbolded `- SN.` / `- SN:` index lines, `<slug>_sbs.md`, `<slug>_log.md` with `## SN` level-2 headings), DTG headers, local wikilinks, plan-index ↔ SBS `SN` agreement, `Paste:`/`Record:`/`Observed:` contracts, and `Run on:` lines. Optional line-2 `<!-- ROLE: shared | agent -->` marks self-executed SBS files.
 3. **Lifecycle Tags:** `::current`, `::on-deck`, `::on-hold`, `::archive` alongside `::project`.
 4. **Precursor Gates:** A `precursors` row names the specific step or capability required (e.g., `#other_proj S4 ✅`), not just a project name.
 5. **Rule 10 — Currency Audit:** Compare project claims against live files, configs, and memory before executing a step.

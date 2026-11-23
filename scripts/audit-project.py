@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202611180931 | STATUS: CURRENT
+# DTG: 202611221738 | STATUS: CURRENT
 from __future__ import annotations
 
 import argparse
@@ -12,7 +12,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from lib.config import load_config, resolve_path  # noqa: E402
 from lib.dtg import validate_dtg_file  # noqa: E402
 
-PLAN_STEP_RE = re.compile(r"^- (S\d+(?:\.\d+)?)\.\s+(✅\s+)?(.+?)(?:\s+—\s+\*\*Run on:\*\*\s*(.+))?$")
+PLAN_STEP_RE = re.compile(r"^- (S\d+(?:\.\d+)?)[.:]\s+(✅\s+)?(.+?)(?:\s+—\s+\*\*Run on:\*\*\s*(.+))?$")
+BOLD_PLAN_STEP_RE = re.compile(r"^- \*\*S\d+(?:\.\d+)?[.:]?\*\*")
+AMBIGUOUS_STEP_RE = re.compile(r"\bStep\s+\d+\b")
 SBS_STEP_RE = re.compile(r"^##\s+(S\d+(?:\.\d+)?)\s+—\s+(.+)$")
 WIKILINK_RE = re.compile(r"\[\[([^\]]+)\]\]")
 
@@ -37,6 +39,10 @@ def audit_one_project(root: Path, cfg: dict, slug: str) -> dict:
         if not ok:
             findings.append(f"DTG_INVALID: {p.name}")
         text = p.read_text(encoding="utf-8")
+        if label == "readme" and "**Goal:**" not in text:
+            findings.append(f"GOAL_MISSING: {p.name} lacks **Goal:** line")
+        if label in {"plan", "sbs"} and AMBIGUOUS_STEP_RE.search(text):
+            findings.append(f"STEP_AMBIGUOUS: {p.name} uses banned 'Step N' phrasing (use SN)")
         for wl in WIKILINK_RE.findall(text):
             target = wl.split("|", 1)[0].strip()
             mem_dir = resolve_path(root, cfg, "memory_dir")
@@ -47,7 +53,11 @@ def audit_one_project(root: Path, cfg: dict, slug: str) -> dict:
     plan_steps: dict[str, dict] = {}
     if core_files["plan"].is_file():
         for line in core_files["plan"].read_text(encoding="utf-8").splitlines():
-            m = PLAN_STEP_RE.match(line.strip())
+            sline = line.strip()
+            if BOLD_PLAN_STEP_RE.match(sline):
+                findings.append(f"STEP_AMBIGUOUS: bolded step bullet in {core_files['plan'].name}: {sline[:40]}")
+                continue
+            m = PLAN_STEP_RE.match(sline)
             if m:
                 sn, done_mark, title, run_on = m.groups()
                 if sn in plan_steps:
@@ -75,13 +85,13 @@ def audit_one_project(root: Path, cfg: dict, slug: str) -> dict:
                 continue
             sn, title = m.groups()
             has_run_on = "**Run on:**" in sec
-            has_paste = "**Paste:**" in sec
+            has_paste_or_record = ("**Paste:**" in sec) or ("**Record:**" in sec)
             has_observed = "**Observed:**" in sec
             obs_match = re.search(r"^\*\*Observed:\*\*(.*)$", sec, re.MULTILINE)
             obs_val = obs_match.group(1).strip() if obs_match else ""
             if not has_run_on:
                 findings.append(f"RUN_ON_MISSING: {sn} in SBS")
-            if not (has_paste and has_observed):
+            if not (has_paste_or_record and has_observed):
                 findings.append(f"PASTE_CONTRACT_MISSING: {sn} in SBS")
             if sn not in plan_steps:
                 findings.append(f"STEP_NOT_IN_PLAN: {sn}")

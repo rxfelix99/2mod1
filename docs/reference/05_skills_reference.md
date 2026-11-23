@@ -1,15 +1,15 @@
-<!-- DTG: 202611180936 -->
-# Section 5 — Canonical Skills Reference
+<!-- DTG: 202611221742 -->
+# Section 5 — Canonical Skills Reference (8 Skills)
 
-All 8 canonical skills live in `skills/<name>/SKILL.md` (`harness: "both"`) and compile via `scripts/sync-skills.py` into git-ignored `.claude/skills/` and `.agents/skills/`.
+All 8 canonical skills live once in `skills/<name>/SKILL.md` (`harness: "both" | "agy" | "claude"`) and compile via `scripts/sync-skills.py` into git-ignored `.claude/skills/` and `.agents/skills/`. Optional harness-specific bodies (`SKILL.agy.md`, `SKILL.claude.md`) override `SKILL.md` body content for that target while keeping one canonical directory.
 
 | Skill | Mode | Recommended Tier | Reads / Writes |
 |---|---|---|---|
-| `open-project` | `1mod` / `2mod` | Medium | Reads `projects_dir`; runs `open-project.py` |
-| `close-project` | `1mod` / `2mod` | Medium | Updates `_plan`, `_sbs`, `_log`; runs `close-project.py` |
-| `remember-session` | `1mod` / `2mod` | Medium | Writes `memory_dir` (`watch.py` gated); optional `P1`–`P7` |
-| `i-am-ready-to-be-relieved` | `2mod` | Medium | Scrubs `memory_dir`; sets `WATCH.md` → `none` |
-| `i-relieve-you` | `2mod` | Medium | Reads turnover; sets `WATCH.md` → `<agent>` |
-| `peer-review` | `2mod` | Medium / High | Invokes `peer-review.py`; writes `reviews_dir` |
-| `brainwash` | `1mod` / `2mod` | Medium | Runs `verify-install`, `check-memory-banks`, `audit-project`, `check-leak-scrub` |
-| `curate-rules` | `1mod` / `2mod` | Medium | Audits byte caps; applies 4-class compression test |
+| `open-project` | `1mod` / `2mod` | Medium | Reads `projects_dir`, `.agents/rules/{projects,workflow}_law.md`; runs `open-project.py`; reconciles `EXECUTED_IN_SBS` rows |
+| `close-project` | `1mod` / `2mod` | Medium | Updates `_plan.md` (`✅`), `_sbs.md` (removes `SN`), `_log.md` (`## ... SN`); runs `close-project.py`; handles Rule 11 on final step |
+| `remember-session` | `1mod` / `2mod` | Medium | Verifies `watch.py --check-writer`; writes `<memory_dir>` (`INDEX_*.md` + topic `.md`); runs `extract-personality.py` (`P1`–`P7`) only on explicit request; runs `check-memory-banks.py` |
+| `i-am-ready-to-be-relieved` | `2mod` | Medium | Runs `check-memory-banks.py`; writes `<memory_dir>/project_watch_turnover.md`; sets `WATCH.md` → `none` |
+| `i-relieve-you` | `2mod` | Medium | Reads turnover & `INDEX_method.md`; runs `check-memory-banks.py` + `verify-install.py`; sets `WATCH.md` → `<agent>` |
+| `peer-review` | `2mod` | Medium / High | Reads `delegation_law.md` + `reviews/_peer_review_contract.md`; runs `peer-review.py`; verifies non-empty `VERIFIED`/`NOT VERIFIED` |
+| `brainwash` | `1mod` / `2mod` | Medium | Runs `verify-install.py`, `check-memory-banks.py`, `audit-project.py --all`, `check-leak-scrub.py`; reconciles stale projects and oversized files |
+| `curate-rules` | `1mod` / `2mod` | Medium | Measures byte sizes via `verify-install.py`; applies 4-class compression test (`vestigial`, `derivable`, `duplicated`, `one-off`); moves durable rules to `<memory_dir>` |

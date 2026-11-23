@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202611180932 | STATUS: CURRENT
+# DTG: 202611221738 | STATUS: CURRENT
 from __future__ import annotations
 
 import argparse
@@ -77,7 +77,7 @@ def main(argv: list[str] | None = None) -> int:
         model = args.model or agents.get("exec_b_default_model", "opus")
         cmd = ["claude", "-p", "--model", model, "--tools", "", "--permission-mode", "plan", prompt]
     else:
-        model = args.model or "gemini-3.8-flash-medium"
+        model = args.model or agents.get("exec_a_peer_review_model", "gemini-4-hydrogen-high")
         cmd = ["agy", "--mode", "plan", "--model", model, "-p", prompt]
 
     if args.dry_run:

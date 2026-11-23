@@ -1,5 +1,5 @@
-# 2mod1 Shared Law (202611180924)
-*Model-neutral governance for every executive agent working this workspace. Antigravity loads `AGENTS.md` and `.agents/rules/` automatically; `CLAUDE.md` imports it via `@AGENTS.md`. Keep this file ≤ 15,000 B (`wc -c`) so overlay law fits safely inside the 55,000 B always-on budget.*
+# 2mod1 Shared Law (202611221738)
+*Model-neutral governance for every executive agent working this workspace. Antigravity loads `AGENTS.md` and `.agents/rules/` automatically; `CLAUDE.md` imports it via `@AGENTS.md`. Keep this file ≤ 15,000 B (`wc -c`) so overlay law fits safely inside the 55,000 B always-on budget (dense governance text runs ≤ 3.18 B/token).*
 
 **Section index.** The shared law spans six files; `§` numbers are global.
 
@@ -32,7 +32,7 @@
   2. One commit per logical change; stage files by name, never `git add -A` or `git add .`.
   3. Commit subject starts with the agent's configured prefix (`solon: ` or `scipio: `).
   4. Verify with `git -C <memory_dir> show --stat HEAD`.
-  5. Keep `MEMORY.md` ≤ `17,000 B`, each `INDEX_*.md` ≤ `24,000 B`, and each index bullet ≤ `400 B`.
+  5. Keep `MEMORY.md` ≤ `17,000 B`, each `INDEX_*.md` ≤ `24,000 B`, and each index bullet ≤ `400 B` (prefix only with `🆕`, `🛑`, or `⚠️` before `[Title](file.md) — ...`; never delete "derivable" rules from shared `memory_dir`).
 * **Steward Duty & Conflicts:** Report any error, broken link, stale assertion, or contradiction explicitly and at once. Neither agent silently reverts the other's work; log disagreements in `reviews/` and let the Captain rule.
 * **Timestamp Rule:** Run `date +%Y%m%d%H%M` before writing any governance or document DTG stamp (`YYYYMMDDTTTT`, 24-hour local time).
 

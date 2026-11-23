@@ -1,10 +1,15 @@
-<!-- DTG: 202611180936 -->
-# Section 6 — Overlay Hooks Contract
+<!-- DTG: 202611221742 -->
+# Section 6 — Overlay Hooks & Custom Store Contract
 
 `2mod1` exposes five upgrade-safe seams under `overlay/` (or `$TWOMOD1_OVERLAY`):
 
 1. **Manifest Hook (`overlay/2mod1.overlay.toml`):** Deep-merged over `2mod1.toml` by `scripts/lib/config.py`.
-2. **Law, Watch & Personality Includes:** `CLAUDE.md` (`@path`) and `GEMINI.md` (`@[label](path)`) load `overlay/OVERLAY_LAW.md` (`≤ 18,000 B`), `overlay/WATCH.md` (`≤ 500 B`), and single-slot `overlay/personality/exec_{a,b}.md` (`≤ 8,000 B`). Absent targets are skipped silently; run `verify-install.py` to confirm presence.
-3. **Store & Hook Dispatcher Indirection:** `[stores]` (`project_store = "custom"`) delegates `open-project.py`, `close-project.py`, and `audit-project.py`. `[hooks]` chains overlay scripts after core hooks in `scripts/run-hook.py`.
-4. **Separated Instance Repositories:** `overlay/memory/` (own git repo), `overlay/personality/`, `overlay/projects/`, and `overlay/reviews/` remain untouched by upstream `git merge --ff-only`.
+2. **Law, Watch & Personality Includes:** `CLAUDE.md` (`@path`) and `GEMINI.md` (`@[label](path)`) load `overlay/OVERLAY_LAW.md` (`≤ 10,500 B`), `overlay/WATCH.md` (`≤ 500 B`), and single-slot `overlay/personality/exec_{a,b}.md` (`≤ 8,000 B`). Absent targets are skipped silently by both harnesses; run `verify-install.py` to confirm presence and expanded `GEMINI.md` cap compliance (`≤ 24,000 B`).
+3. **Store & Hook Dispatcher Indirection:**
+   - Setting `stores.project_store = "custom"` delegates:
+     - `open-project.py <slug>` → `<open_project_cmd> <slug>`
+     - `close-project.py <slug> --step <SN>` → `<close_project_cmd> <slug> --step <SN>`
+     - `audit-project.py [<slug> | --all]` → `<audit_project_cmd> [<slug> | --all]`
+   - `scripts/run-hook.py <event> --harness <claude|agy>` runs core scripts first (`session_start`, `user_prompt_submit`, `pre_invocation`, `pre_tool_use`), then chains each script in `[hooks.<event>]` passing original stdin. Any non-zero exit stops the chain; `check-hard-stops.py` emits `{"decision": "block", "reason": "..."}` with exit code `2`.
+4. **Separated Instance Repositories:** `overlay/memory/` (own Git repo), `overlay/personality/`, `overlay/projects/`, and `overlay/reviews/` remain untouched by upstream `git merge --ff-only`.
 5. **Skill & Hard-Stop Namespaces:** `overlay/skills/<name>/SKILL.md` adds new skills; overriding a core skill requires listing its name in `[overlay] override_skills` (otherwise `sync-skills.py` exits `2`). `[hard_stops]` appends `protected_paths`, `banned_bash_regex`, and `banned_mcp_args`.
