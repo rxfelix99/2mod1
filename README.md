@@ -1,4 +1,4 @@
-<!-- DTG: 202611221813 -->
+<!-- DTG: 202611221840 -->
 # 2mod1
 
 > **Lay Down the Law.**
@@ -34,7 +34,7 @@ Software engineering agents rely on compilers and test suites to catch mistakes.
 ## Quickstart
 
 ```bash
-git clone https://github.com/rxfelix/2mod1.git
+git clone https://github.com/rxfelix99/2mod1.git
 cd 2mod1
 python3 scripts/setup-2mod1.py --mode 1mod --harness claude
 python3 scripts/verify-install.py
