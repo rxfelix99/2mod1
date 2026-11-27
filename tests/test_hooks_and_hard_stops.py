@@ -1,0 +1,173 @@
+#!/usr/bin/env python3
+# DTG: 202611271544 | STATUS: CURRENT
+from __future__ import annotations
+
+import json
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO_ROOT / "scripts"))
+from importlib.util import module_from_spec, spec_from_file_location  # noqa: E402
+
+
+def _load_script(name: str, mod_name: str):
+    spec = spec_from_file_location(mod_name, REPO_ROOT / "scripts" / name)
+    assert spec and spec.loader
+    mod = module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+HARD_STOPS = _load_script("check-hard-stops.py", "check_hard_stops_mod_local")
+PEER_REVIEW = _load_script("peer-review.py", "peer_review_mod_local")
+
+
+class TestHooksAndHardStops(unittest.TestCase):
+    FUTURE_12 = "2099" + "01011200"
+    FUTURE_ISO = "2099" + "-01-01T12:00:00-08:00"
+    FUTURE_UTC = "2099" + "-01-01T12:00:00Z"
+
+    def _run_hard_stops(self, tool_name: str, tool_input: dict, cfg_override: dict | None = None) -> tuple[int, str]:
+        if cfg_override is not None:
+            ok, msg, adv = HARD_STOPS.check_payload({"tool_name": tool_name, "tool_input": tool_input}, cfg_override)
+            if not ok:
+                return 2, json.dumps({"decision": "block", "reason": msg})
+            if adv:
+                return 0, json.dumps({"hookSpecificOutput": {"additionalContext": adv}})
+            return 0, ""
+        payload = json.dumps({"tool_name": tool_name, "tool_input": tool_input})
+        proc = subprocess.run(
+            [sys.executable, str(REPO_ROOT / "scripts" / "check-hard-stops.py")],
+            input=payload,
+            cwd=str(REPO_ROOT),
+            capture_output=True,
+            text=True,
+        )
+        return proc.returncode, proc.stdout.strip()
+
+    def test_protected_paths_blocks_watch_marker_direct_edits(self) -> None:
+        for tool_name, ti in [
+            ("Write", {"file_path": "/tmp/ws/overlay/WATCH.md", "content": "**On watch: Solon**\n"}),
+            ("Edit", {"file_path": "overlay/WATCH.md", "old_string": "none", "new_string": "Solon"}),
+            ("write_file", {"Path": "/tmp/ws/overlay/WATCH.md", "Content": "x"}),
+            ("edit_file", {"Path": "overlay/WATCH.md", "Target": "none", "Replacement": "Solon"}),
+        ]:
+            with self.subTest(tool=tool_name):
+                rc, out = self._run_hard_stops(tool_name, ti)
+                self.assertEqual(rc, 2, out)
+                self.assertIn("PROTECTED_PATH_DENIED", out)
+
+    def test_protected_read_paths_disabled_by_default_and_blocks_when_configured(self) -> None:
+        rc_default, _ = self._run_hard_stops("Read", {"file_path": ".env"})
+        self.assertEqual(rc_default, 0)
+
+        cfg = {"hard_stops": {"protected_paths": ["overlay/WATCH.md"], "protected_read_paths": [".env", "secrets/"], "banned_bash_regex": [], "banned_mcp_args": []}}
+        for tool_name, ti in [
+            ("Read", {"file_path": "/repo/.env"}),
+            ("Grep", {"path": "/repo/secrets/keys", "pattern": "KEY"}),
+            ("Glob", {"path": "/repo/secrets", "pattern": "*"}),
+            ("read_file", {"TargetFile": "/repo/.env"}),
+            ("view_file", {"Path": "/repo/secrets/token.txt"}),
+            ("grep_search", {"SearchPath": "/repo/secrets", "Query": "tok"}),
+            ("find_by_name", {"SearchDirectory": "/repo/secrets", "Pattern": "*"}),
+            ("list_dir", {"DirectoryPath": "/repo/secrets"}),
+            ("Bash", {"command": "cat /repo/.env"}),
+            ("run_command", {"CommandLine": "grep -n KEY /repo/secrets/a"}),
+        ]:
+            with self.subTest(tool=tool_name):
+                rc, out = self._run_hard_stops(tool_name, ti, cfg_override=cfg)
+                self.assertEqual(rc, 2, out)
+                self.assertIn("PROTECTED_READ_PATH_DENIED", out)
+
+    def test_future_dtg_denied_and_past_or_utc_allowed(self) -> None:
+        for tool_name, ti in [
+            ("Write", {"file_path": "/tmp/a.md", "content": f"<!-- DTG: {self.FUTURE_12} -->\n"}),
+            ("Edit", {"file_path": "/tmp/a.md", "old_string": "x", "new_string": self.FUTURE_ISO}),
+            ("MultiEdit", {"file_path": "/tmp/a.md", "edits": [{"old_string": "a", "new_string": self.FUTURE_12}]}),
+            ("Bash", {"command": f"echo {self.FUTURE_12}"}),
+            ("write_file", {"Path": "/tmp/a.md", "Content": self.FUTURE_12}),
+            ("run_command", {"CommandLine": f"git commit -m '{self.FUTURE_12}'"}),
+        ]:
+            with self.subTest(tool=tool_name):
+                rc, out = self._run_hard_stops(tool_name, ti)
+                self.assertEqual(rc, 2, out)
+                self.assertIn("FUTURE_DTG_DENIED", out)
+
+        for tool_name, ti in [
+            ("Edit", {"file_path": "/tmp/a.md", "old_string": f"DTG: {self.FUTURE_12}", "new_string": f"DTG: {self.FUTURE_12}\nok"}),
+            ("Write", {"file_path": "/tmp/a.md", "content": f"utc: {self.FUTURE_UTC}\npast: 202611011200\n"}),
+        ]:
+            with self.subTest(allowed=tool_name):
+                rc, out = self._run_hard_stops(tool_name, ti)
+                self.assertEqual(rc, 0, out)
+
+    def test_header_dtg_advisory_with_and_without_date(self) -> None:
+        rc_adv, out_adv = self._run_hard_stops(
+            "Bash",
+            {"command": "echo '<!-- DTG: 202611201200 -->' >> overlay/memory/feedback_x.md"},
+        )
+        self.assertEqual(rc_adv, 0)
+        self.assertIn("DTG_HEADER_ADVISORY", out_adv)
+
+        rc_ok, out_ok = self._run_hard_stops(
+            "Bash",
+            {"command": "DTG=$(date +%Y%m%d%H%M) && echo '<!-- DTG: 202611201200 -->' >> overlay/memory/feedback_x.md"},
+        )
+        self.assertEqual(rc_ok, 0)
+        self.assertEqual(out_ok, "")
+
+    def test_close_project_step_boundary_s8_vs_s8_1(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp) / "ws"
+            shutil.copytree(REPO_ROOT, ws, ignore=shutil.ignore_patterns(".git", "overlay", ".2mod1", ".claude/skills", ".agents/skills"))
+            pdir = ws / "projects" / "sample_onboarding"
+            (pdir / "sample_onboarding_log.md").write_text("# Log\n\n## 202611271544 · S8.1 Substep ✅\n- Done.\n", encoding="utf-8")
+            (pdir / "sample_onboarding_plan.md").write_text("# Plan\n\n- S8.1: ✅ Done\n- S8: [ ] Next\n", encoding="utf-8")
+            (pdir / "sample_onboarding_sbs.md").write_text("# SBS\n\n## S8 — Main step\n", encoding="utf-8")
+
+            proc = subprocess.run(
+                [sys.executable, str(ws / "scripts" / "close-project.py"), "sample_onboarding", "--step", "S8"],
+                cwd=str(ws),
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(proc.returncode, 1)
+            self.assertIn("LOG_MISSING_STEP", proc.stderr)
+            self.assertIn("PLAN_NOT_MARKED_DONE", proc.stderr)
+            self.assertIn("SBS_STILL_CONTAINS_STEP", proc.stderr)
+
+    def test_peer_review_rejects_duplicate_sections(self) -> None:
+        dup_body = (
+            "## VERDICT\nACCEPTED\n"
+            "## VERIFIED\n- First pass.\n"
+            "## VERIFIED\n- Second pass.\n"
+            "## NOT VERIFIED\n- None.\n"
+            "## FINDINGS\nNone.\n"
+            "## LAW COLLISIONS\nNone.\n"
+        )
+        ok, errs = PEER_REVIEW.validate_review_body(dup_body)
+        self.assertFalse(ok)
+        self.assertTrue(any("DUPLICATE_SECTION: ## VERIFIED" in e for e in errs), errs)
+
+    def test_check_quota_record_prints_dtg(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp) / "ws"
+            shutil.copytree(REPO_ROOT, ws, ignore=shutil.ignore_patterns(".git", "overlay", ".2mod1", ".claude/skills", ".agents/skills"))
+            proc = subprocess.run(
+                [sys.executable, str(ws / "scripts" / "check-quota.py"), "--record", "--harness", "claude", "--five-hour", "85", "--weekly", "1.2", "--reset-minutes", "120"],
+                cwd=str(ws),
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertIn("QUOTA_OK:", proc.stdout)
+            self.assertRegex(proc.stdout, r"dtg=\d{12}")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,4 +1,4 @@
-# DTG: 202611221738
+# DTG: 202611271544
 [workspace]
 name = "2mod1"
 mode = "1mod"                      # "1mod" ($20/mo single-exec baseline) or "2mod" ($40/mo dual-exec watch model)
@@ -10,7 +10,7 @@ exec_a_name = "Solon"              # Antigravity (Gemini) executive name
 exec_a_tag = "::solon"
 exec_a_prefix = "solon: "
 exec_a_harness = "agy"
-exec_a_default_model = "gemini-4-argon"
+exec_a_default_model = "gemini-4-carbon"   # Planning/Tier B (replaces retiring gemini-4-argon; Hydrogen fallback)
 exec_a_peer_review_model = "gemini-4-hydrogen-high"
 exec_a_default_effort = "medium"
 
@@ -64,7 +64,8 @@ hanging_items_cmd = ""             # Optional command invoked by remember-sessio
 turnover_status_cmd = ""           # Optional command invoked during watch relief
 
 [hard_stops]
-protected_paths = []               # Paths denied for direct Edit/Write by check-hard-stops.py
+protected_paths = ["overlay/WATCH.md"]   # Direct Edit/Write denied (watch.py owns it); add e.g. ".env", "*.pem"
+protected_read_paths = []                # Optional substrings denied for Read/Grep/Glob and best-effort Bash reads
 banned_bash_regex = [
   '(^|\s)=+($|\s)',
   'grep\s+-[a-zA-Z]*r[a-zA-Z]*\s+.*(\.claude|\.gemini)'
@@ -72,7 +73,7 @@ banned_bash_regex = [
 banned_mcp_args = []               # Format: "tool_substring:forbidden_arg_key"
 
 [versions]
-claude_code = "2.1.330"
-antigravity_cli = "1.5.14"
+claude_code = "2.1.332"
+antigravity_cli = "1.5.17"
 python_min = "3.9"
 sqlite_min = "3.35"

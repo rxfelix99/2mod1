@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202611221738 | STATUS: CURRENT
+# DTG: 202611271544 | STATUS: CURRENT
 from __future__ import annotations
 
 import argparse
@@ -14,7 +14,7 @@ from lib.dtg import now_dtg  # noqa: E402
 
 
 def extract_section(text: str, heading: str) -> str:
-    pattern = rf"^##\s+{re.escape(heading)}\s*$\n(.*?)(?=^##\s+|\Z)"
+    pattern = rf"^##[ \t]+{re.escape(heading)}[ \t]*$\n(.*?)(?=^##[ \t]+|\Z)"
     m = re.search(pattern, text, re.MULTILINE | re.DOTALL)
     return m.group(1).strip() if m else ""
 
@@ -22,6 +22,9 @@ def extract_section(text: str, heading: str) -> str:
 def validate_review_body(text: str) -> tuple[bool, list[str]]:
     errors: list[str] = []
     for req in ("VERDICT", "VERIFIED", "NOT VERIFIED", "FINDINGS", "LAW COLLISIONS"):
+        matches = re.findall(rf"^##[ \t]+{re.escape(req)}[ \t]*$", text, re.MULTILINE)
+        if len(matches) > 1:
+            errors.append(f"DUPLICATE_SECTION: ## {req} ({len(matches)}x)")
         sec = extract_section(text, req)
         if not sec:
             errors.append(f"EMPTY_OR_MISSING_SECTION: ## {req}")

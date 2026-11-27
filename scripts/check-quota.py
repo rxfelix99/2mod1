@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202611180931 | STATUS: CURRENT
+# DTG: 202611271544 | STATUS: CURRENT
 from __future__ import annotations
 
 import argparse
@@ -64,8 +64,9 @@ def main(argv: list[str] | None = None) -> int:
             peer_five_hour=args.peer_five_hour,
             peer_weekly_pace=args.peer_weekly,
         )
+        dtg = now_dtg()
         state = {
-            "dtg": now_dtg(),
+            "dtg": dtg,
             "mode": mode,
             "harness": args.harness,
             "five_hour": args.five_hour,
@@ -75,7 +76,7 @@ def main(argv: list[str] | None = None) -> int:
         }
         state_file.parent.mkdir(parents=True, exist_ok=True)
         state_file.write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
-        print(f"QUOTA_{verdict.replace(' ', '_')}: mode={mode} harness={args.harness} 5h={args.five_hour}%")
+        print(f"QUOTA_{verdict.replace(' ', '_')}: mode={mode} harness={args.harness} 5h={args.five_hour}% dtg={dtg}")
         return 0
 
     if state_file.is_file():

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202611221738 | STATUS: CURRENT
+# DTG: 202611271544 | STATUS: CURRENT
 from __future__ import annotations
 
 import argparse
@@ -36,21 +36,22 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     sn = args.step.strip()
-    if not log_p.is_file() or not re.search(rf"^##\s+.*\b{re.escape(sn)}\b", log_p.read_text(encoding="utf-8"), re.MULTILINE):
+    sn_re = re.escape(sn)
+    if not log_p.is_file() or not re.search(rf"^##[ \t]+.*\b{sn_re}(?!\.\d)\b", log_p.read_text(encoding="utf-8"), re.MULTILINE):
         errors.append(f"LOG_MISSING_STEP: {sn} lacks a level-2 heading in {log_p.name}")
 
     if not plan_p.is_file():
         errors.append(f"MISSING_PLAN: {plan_p.name}")
     else:
         plan_text = plan_p.read_text(encoding="utf-8")
-        if not re.search(rf"^- {re.escape(sn)}[.:]\s+✅", plan_text, re.MULTILINE):
+        if not re.search(rf"^- {sn_re}(?!\.\d)[.:][ \t]+✅", plan_text, re.MULTILINE):
             errors.append(f"PLAN_NOT_MARKED_DONE: {sn} lacks ✅ in {plan_p.name}")
 
     if not sbs_p.is_file():
         errors.append(f"MISSING_SBS: {sbs_p.name}")
     else:
         sbs_text = sbs_p.read_text(encoding="utf-8")
-        if re.search(rf"^##\s+{re.escape(sn)}\s+—", sbs_text, re.MULTILINE):
+        if re.search(rf"^##[ \t]+{sn_re}(?!\.\d)(?:[ \t]+—|$)", sbs_text, re.MULTILINE):
             errors.append(f"SBS_STILL_CONTAINS_STEP: remove {sn} from {sbs_p.name}")
 
     if errors:
