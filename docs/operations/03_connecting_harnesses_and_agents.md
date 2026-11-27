@@ -1,4 +1,4 @@
-<!-- DTG: 202611221813 -->
+<!-- DTG: 202611271544 -->
 # Chapter 3 — Connecting Harnesses and Agents
 
 ## 3.1 Division of Labor Between Two Executives
@@ -33,8 +33,8 @@ This enables **Sequential Naval Watch** (`overlay/WATCH.md` holds the single `**
 
 ## 3.5 Model and Effort Tier Discipline
 Match reasoning cost to task risk (`_plan` and `_sbs` steps record `**Run on:** <model> · <effort>`):
-- **Planning, Architecture, and Reviews (`S0`–`S2`, `S4`, `open-project`, `peer-review`):** Higher reasoning tier (`Opus · Medium` for `Scipio`; `Argon · Medium` or `Hydrogen · High` fallback for `Solon`).
-- **Execution, Scripts, and Routine Hygiene (`S3`, `S5`):** Standard execution tier (`Sonnet · Medium/High` for `Scipio`; `Hydrogen · Medium` or `Flash · Medium/High` for `Solon`).
+- **Planning, Architecture, and Reviews (`S0`–`S2`, `S4`, `open-project`, `peer-review`):** Higher reasoning tier (`Opus · Medium` for `Scipio`; `Carbon · Medium` or `Hydrogen · High` for `Solon`).
+- **Execution, Scripts, and Routine Hygiene (`S3`, `S5`):** Standard execution tier (`Sonnet · Medium/High` for `Scipio`; `Hydrogen · Medium` or `Flash · Medium/High` for `Solon`). Gemini models (`Carbon`, `Hydrogen`, `Neon`, `Flash`, and retiring `Argon`) share one unified `Gemini Models` 5-hour and weekly pool.
 - **Switch Cost:** Switching models mid-session invalidates prompt caches on some harnesses; change models at step boundaries.
 
 ## 3.6 Measured Cross-Harness Traps
@@ -42,3 +42,26 @@ Operating across both command-line interface (CLI) tools uncovered three vendor 
 1. **Antigravity Inlines `@[...]` Includes Before Its `24,000 B` File Limit:** During a padded context test (`S3`), `agy 1.5.11` expanded `@[...]` includes inline into `GEMINI.md`. At `27,795 B` expanded, it silently dropped `overlay/OVERLAY_LAW.md` and the tail of `GEMINI.md`; at `21,996 B ≤ 24,000 B`, `6/6` sentinels loaded. Tightening `overlay_law_max_bytes` to `10,500 B` and checking `AGY_EXPANDED_CAP_EXCEEDED` in `verify-install.py` catches that silent drop.
 2. **Silent Skip on Missing `@` Includes:** Both `claude` (`@path`) and `agy` (`@[label](path)`) silently skip absent include targets without error. That enables zero-config optional overlays, and `verify-install.py` prints `overlay_presence` explicitly so a mistyped path never goes unnoticed.
 3. **Headless Isolation and Missing `workspace` in `agy` Logs:** `peer-review.py` runs `claude -p --tools "" --permission-mode plan` and `agy --mode plan ... -p` (flags first, `-p` last) to avoid macOS permission prompts and off-watch edits. Because Antigravity JSONL logs omit a workspace field, `extract-personality.py` fails closed (`rc=2`) unless the path is listed in `2mod1.overlay.toml` or confirmed via `--confirm-workspace`.
+
+## 3.7 Running Concurrent Command-Line Sessions
+You can run `claude` and `agy` from the command line exactly as you would in VS Code side panels, using only what ships with macOS. Use one **Terminal.app** window on the Mac that holds your `2mod1/` checkout, with **one tab per session**. You do not need a terminal multiplexer, and `2mod1` installs none.
+
+**Open and label sessions:**
+1. **Terminal → Shell → New Tab** (`⌘T`) for each concurrent session. In each tab, run `cd` into your `2mod1/` checkout, then start `claude` or `agy`. Each tab is its own shell and its own conversation.
+2. **Shell → Edit Title** (`⇧⌘I`): name each tab after its role and step (for example `scipio-S3`, `solon-review`), the way VS Code labels its panels.
+3. **Window → Save Windows as Group…** once, with your usual tabs open. Later, **Window → Open Window Group** restores the whole layout. To restore it at launch, go to **Terminal → Settings → General → On startup, open**.
+
+🛑 **Before you split a pane:** in Terminal.app, **View → Split Pane** (`⌘D`) shows a second view of the **same** shell, not a new one. It cannot hold a second concurrent session. Use a tab.
+
+**Resume a closed or interrupted session** (the conversation stays on the machine that ran it):
+
+| Harness | Most recent conversation | A specific conversation |
+|---|---|---|
+| Claude Code | `claude -c` | `claude --resume` (opens a picker) |
+| Antigravity | `agy -c` | `agy --resume <ID>` (alias `-r`) |
+
+*`agy` flags measured from `agy --help`, version `1.5.17`.*
+
+**Concurrency and the watch:** tabs do not change the writer rule. In `2mod` mode, only the on-watch executive writes to shared memory and projects. Run the off-watch executive's tabs for reading and review only. Two writing tabs of the same executive can edit the same file, as they can in VS Code. Keep one writing session per project at a time.
+
+**Working on a remote Mac or VM over SSH:** open one local Terminal tab per session, each running its own `ssh` login. If the link drops, the live turn is lost but the conversation is not: reconnect and resume with the commands above. macOS includes `screen` but not `tmux` (measured on macOS `27.2`). A multiplexer only helps with long unattended runs that must outlive the connection. That is an optional addition outside `2mod1`, not a requirement.

@@ -1,4 +1,4 @@
-<!-- DTG: 202611221814 -->
+<!-- DTG: 202611271544 -->
 # Section 6 — Overlay Hooks and Custom Store Contract
 
 `2mod1` exposes five upgrade-safe seams under `overlay/` (or `$TWOMOD1_OVERLAY`):
@@ -12,4 +12,4 @@
      - `audit-project.py [<slug> | --all]` → `<audit_project_cmd> [<slug> | --all]`
    - `scripts/run-hook.py <event> --harness <claude|agy>` runs core scripts first (`session_start`, `user_prompt_submit`, `pre_invocation`, `pre_tool_use`), then chains each script in `[hooks.<event>]` passing original stdin. Any non-zero exit stops the chain; `check-hard-stops.py` emits `{"decision": "block", "reason": "..."}` with exit code `2`.
 4. **Separated Instance Repositories:** `overlay/memory/` (own Git repo), `overlay/personality/`, `overlay/projects/`, and `overlay/reviews/` remain untouched by upstream `git merge --ff-only`.
-5. **Skill and Hard-Stop Namespaces:** `overlay/skills/<name>/SKILL.md` adds new skills; overriding a core skill requires listing its name in `[overlay] override_skills` (otherwise `sync-skills.py` exits `2`). `[hard_stops]` appends `protected_paths`, `banned_bash_regex`, and `banned_mcp_args`.
+5. **Skill and Hard-Stop Namespaces:** `overlay/skills/<name>/SKILL.md` adds new skills; overriding a core skill requires listing its name in `[overlay] override_skills` (otherwise `sync-skills.py` exits `2`). `[hard_stops]` appends `protected_paths` (defaults to `["overlay/WATCH.md"]`), `protected_read_paths` (empty by default; `.claude/settings.json` ships static `PreToolUse` matcher `Bash|Edit|Write|Read|Grep|Glob`; `Bash` read matching is best-effort regex, not a sandbox boundary), `banned_bash_regex`, and `banned_mcp_args`.
