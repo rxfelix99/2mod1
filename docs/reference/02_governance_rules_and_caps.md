@@ -1,4 +1,4 @@
-<!-- DTG: 202611221814 -->
+<!-- DTG: 202612041358 -->
 # Section 2 — Governance Rules, Writer Authority, and Byte Caps
 
 ## 2.1 Shared Law Structure
@@ -45,3 +45,15 @@ Run `date +%Y%m%d%H%M` before writing any stamp:
 - **Markdown (`.md`):** `<!-- DTG: YYYYMMDDhhmm -->` on line 1 (or after YAML frontmatter).
 - **Governance (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `.agents/rules/*.md`):** `(YYYYMMDDTTTT)` at the end of H1.
 - **Skills (`SKILL.md`):** `metadata.dtg: "YYYYMMDDhhmm"`.
+
+The `PreToolUse` hook enforces the first rule: a net-new header stamp that matches no `date +%Y%m%d%H%M` reading this session is denied (`trace_header_dtg`). Copy the reading; never type an "about now" stamp. The future-stamp guard reads data too, so test fixtures carry past dates and tests pin "now" with a flag instead of reading the clock.
+
+## 2.5 Memory Record Shape
+A memory record over 20,000 B opens with a `## Current` block of at most 3,000 B as its first heading: what is true now. Dated history sits below it under its own heading. A reader that stops after the first block still gets the current rule. `check-memory-banks.py` warns (never fails) on records that break this.
+
+## 2.6 Credential Handling
+- Keep tokens out of files an agent reads. Harness config that must hold one (an MCP server entry, for example) is mode `600`, and its path goes in `[hard_stops].protected_read_paths` and in `.claude/settings.json` `permissions.deny`.
+- A script that surveys configuration prints key names, types and value lengths, never values. Redact by pattern (`token`, `key`, `secret`, `password`, `Authorization`, `Bearer`), not by file name.
+- Verify a token by a non-secret claim (owner, issue date), never by printing it.
+- If a secret reaches a transcript anyway, say so to the user at once, name the credential and where it went, and rotate it. Never quote it again.
+- Allow rules stay narrow: no bare-interpreter or wildcard-install allow rules; destructive or outward-facing MCP tools stay under `ask`.

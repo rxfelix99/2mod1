@@ -1,4 +1,4 @@
-<!-- DTG: 202611221840 -->
+<!-- DTG: 202612041358 -->
 # Chapter 2 — Installation and Setup
 
 ## 2.1 Prerequisites on a Standard Mac
@@ -59,3 +59,10 @@ python3 scripts/sync-skills.py
 python3 scripts/verify-install.py
 ```
 When upstream adds scripts or updates law, `git pull --ff-only` updates the skeleton cleanly without touching `overlay/`.
+
+## 2.7 Versioning Your Own Law and Skills
+`overlay/` is git-ignored by the skeleton, so your own law, skills, hooks and scripts have no history unless you give them one. To version them:
+- Make `overlay/` its own git repository, with the git directory outside any cloud-synced folder (`git init --separate-git-dir ~/somewhere-local/overlay.git overlay`). A sync client that rewrites files under `.git` corrupts the repository.
+- Use an allow-list `.gitignore` (`*` first, then `!` lines for the paths you track), so scratch files and secrets never enter it.
+- Give each agent a commit-subject prefix (`exec_a: `, `exec_b: `) and check it in a `commit-msg` hook, since both agents commit under your git identity.
+- The dirty-file rule can be looser than the memory repository's: commit your own changes and leave anyone else's for review, rather than stopping on every foreign file.
