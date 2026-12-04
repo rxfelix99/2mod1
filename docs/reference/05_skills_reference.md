@@ -1,4 +1,4 @@
-<!-- DTG: 202611221814 -->
+<!-- DTG: 202612030921 -->
 # Section 5 — Canonical Skills Reference (8 Skills)
 
 All 8 canonical skills live once in `skills/<name>/SKILL.md` (`harness: "both" | "agy" | "claude"`) and compile via `scripts/sync-skills.py` into git-ignored `.claude/skills/` and `.agents/skills/`. Optional harness-specific bodies (`SKILL.agy.md`, `SKILL.claude.md`) override `SKILL.md` body content for that target while keeping one canonical directory.
@@ -13,3 +13,7 @@ All 8 canonical skills live once in `skills/<name>/SKILL.md` (`harness: "both" |
 | `peer-review` | `2mod` | Medium / High | Reads `delegation_law.md` + `reviews/_peer_review_contract.md`; runs `peer-review.py`; verifies non-empty `VERIFIED`/`NOT VERIFIED` |
 | `brainwash` | `1mod` / `2mod` | Medium | Runs `verify-install.py`, `check-memory-banks.py`, `audit-project.py --all`, `check-leak-scrub.py`; reconciles stale projects and oversized files |
 | `curate-rules` | `1mod` / `2mod` | Medium | Measures byte sizes via `verify-install.py`; applies four-class compression test (`vestigial`, `derivable`, `duplicated`, `one-off`); moves durable rules to `<memory_dir>` |
+
+## Optional overlay packs
+
+Overlay packs ship tracked under `packs/` and are installed into `overlay/` by copying; they are not canonical skills and nothing loads them until installed. `packs/ics-travel/` (skill `query-travel`) answers itinerary questions from a read-only `.ics` cache: see its `README.md`.

@@ -1,0 +1,268 @@
+#!/usr/bin/env python3
+# DTG: 202612030917 | STATUS: CURRENT
+"""Tests for the ics-travel overlay pack (synthetic fixtures only).
+
+Fixture dates are in February 2026 (past, and clear of any DST change); the query
+tests pin "now" with the hidden --now flag, so results never depend on the clock.
+"""
+from __future__ import annotations
+
+import importlib.util
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from unittest import mock
+
+PACK = Path(__file__).resolve().parents[1]
+SCRIPTS = PACK / "scripts"
+FIXTURE = PACK / "tests" / "fixtures" / "sample_itinerary.ics"
+sys.path.insert(0, str(SCRIPTS))
+import ics_lib  # noqa: E402
+
+SECRET_TOKEN = "tok3n-should-never-appear"
+
+
+def load_script(name: str):
+    spec = importlib.util.spec_from_file_location(name.replace("-", "_"), SCRIPTS / f"{name}.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def run(script: str, *args: str, env=None):
+    return subprocess.run([sys.executable, str(SCRIPTS / f"{script}.py"), *args],
+                          capture_output=True, text=True, env=env)
+
+
+def by_uid(events, prefix):
+    return next(e for e in events if (e["uid"] or "").startswith(prefix))
+
+
+class TestParser(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.text = FIXTURE.read_text(encoding="utf-8")
+        cls.events, cls.skipped = ics_lib.parse_ics(cls.text)
+
+    def test_counts_valid_and_malformed(self):
+        self.assertEqual(len(self.events), 5)
+        self.assertEqual(self.skipped, 2)
+
+    def test_unfold_lf_and_crlf_agree(self):
+        crlf = ics_lib.parse_ics(self.text.replace("\n", "\r\n"))
+        self.assertEqual(crlf, (self.events, self.skipped))
+        self.assertEqual(ics_lib.unfold("A:one\r\n two\r\n\tthree\r\nB:x"), ["A:onetwothree", "B:x"])
+
+    def test_text_unescape(self):
+        self.assertEqual(ics_lib.unescape_text(r"a\, b\; c\nd\Ne\\f"), "a, b; c\nd\ne\\f")
+        flight = by_uid(self.events, "flight-001")
+        self.assertIn("(JFK) to Paris (CDG), nonstop", flight["summary"])
+        self.assertEqual(flight["location"], "Example Airport; Terminal 4")
+
+    def test_tzid_resolution_and_folded_description(self):
+        flight = by_uid(self.events, "flight-001")
+        self.assertEqual(flight["tzid"], "America/New_York")
+        self.assertEqual(flight["start"][-6:], "-05:00")       # EST
+        self.assertTrue(flight["start_utc"].startswith("2026-02-10T23:30"))
+        self.assertTrue(flight["end_utc"].startswith("2026-02-11T06:55"))  # CET
+        self.assertEqual(flight["description"].split("\n")[-1],
+                         "This line is folded across two physical lines.")
+        self.assertNotIn("Alarm text", flight["description"])  # nested VALARM ignored
+        self.assertEqual(flight["flags"], [])
+
+    def test_all_day(self):
+        hotel = by_uid(self.events, "hotel-002")
+        self.assertTrue(hotel["all_day"])
+        self.assertEqual((hotel["start"], hotel["end"]), ("2026-02-11", "2026-02-15"))
+        self.assertIsNone(hotel["start_utc"])
+
+    def test_utc_and_rrule_not_expanded(self):
+        train = by_uid(self.events, "train-003")
+        self.assertEqual(train["tzid"], "UTC")
+        self.assertTrue(train["start_utc"].startswith("2026-02-12T08:00"))
+        self.assertIn("rrule_not_expanded", train["flags"])
+        self.assertEqual(train["rrule"], "FREQ=WEEKLY;COUNT=3")
+        self.assertEqual(sum(1 for e in self.events if e["uid"].startswith("train")), 1)
+
+    def test_floating_time_with_duration(self):
+        dinner = by_uid(self.events, "dinner-004")
+        self.assertEqual(dinner["flags"], ["floating_time"])
+        self.assertTrue(dinner["start"].endswith("T19:00:00"))
+        self.assertTrue(dinner["end"].endswith("T21:00:00"))
+        self.assertIsNone(dinner["start_utc"])
+
+    def test_windows_zone_name_is_flagged(self):
+        meeting = by_uid(self.events, "meeting-005")
+        self.assertIn("unknown_tzid", meeting["flags"])
+        self.assertEqual(meeting["tzid"], "Pacific Standard Time")
+        self.assertIsNone(meeting["start_utc"])
+
+    def test_malformed_input_never_raises(self):
+        for junk in ("", "garbage", "BEGIN:VEVENT\nSUMMARY:x", "BEGIN:VEVENT\nDTSTART:20261399\nEND:VEVENT",
+                     "BEGIN:VEVENT\nDTSTART:20260101\nDURATION:Pnonsense\nEND:VEVENT", "\x00\x01:::"):
+            events, skipped = ics_lib.parse_ics(junk)
+            self.assertIsInstance(events, list)
+            self.assertIsInstance(skipped, int)
+        self.assertEqual(ics_lib.parse_ics("BEGIN:VEVENT\nDTSTART:20261399\nEND:VEVENT")[1], 1)
+        self.assertEqual(ics_lib.parse_ics("BEGIN:VEVENT\nSUMMARY:never closed")[1], 1)
+
+    def test_sanitize_strips_controls_and_caps(self):
+        ics = ("BEGIN:VEVENT\nDTSTART:20260101T000000Z\nSUMMARY:bell\x07 and bidi‮ text\n"
+               "DESCRIPTION:" + "x" * 900 + "\nEND:VEVENT\n")
+        (ev,), _ = ics_lib.parse_ics(ics)
+        self.assertEqual(ev["summary"], "bell and bidi text")
+        self.assertEqual(len(ev["description"]), ics_lib.DESCRIPTION_CAP)
+
+    def test_events_sorted_by_start(self):
+        starts = [ics_lib.instant(e) for e in self.events]
+        self.assertEqual(starts, sorted(starts))
+
+
+class TestFetch(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.cache = Path(self.tmp.name) / "cache" / "ics_travel.json"
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_file_source_writes_cache(self):
+        r = run("fetch-ics", "--file", str(FIXTURE), "--cache", str(self.cache))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        doc = json.loads(self.cache.read_text())
+        self.assertEqual((doc["schema"], doc["source"], doc["skipped"]), ("ics_travel/1", "file", 2))
+        self.assertEqual(len(doc["events"]), 5)
+        self.assertEqual(list(self.cache.parent.glob(".ics_travel.*")), [])  # no temp file left
+
+    def test_non_https_url_refused_without_leaking(self):
+        env = {**os.environ, "ICS_FEED_URL": f"http://feed.example.invalid/{SECRET_TOKEN}/cal.ics"}
+        r = run("fetch-ics", "--cache", str(self.cache), env=env)
+        self.assertEqual(r.returncode, 1)
+        self.assertNotIn(SECRET_TOKEN, r.stdout + r.stderr)
+        self.assertFalse(self.cache.exists())
+
+    def test_missing_feed_is_an_error(self):
+        env = {k: v for k, v in os.environ.items() if k != "ICS_FEED_URL"}
+        r = run("fetch-ics", "--cache", str(self.cache), env=env)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("ICS_FEED_URL", r.stderr)
+
+    def test_url_absent_from_cache_and_output(self):
+        fetch = load_script("fetch-ics")
+        url = f"webcal://feed.example.invalid/private/{SECRET_TOKEN}/cal.ics"
+        seen = {}
+
+        def fake_urlopen(req, timeout):
+            seen["url"], seen["timeout"] = req.full_url, timeout
+            resp = mock.MagicMock()
+            resp.__enter__.return_value.read.return_value = FIXTURE.read_bytes()
+            return resp
+
+        with mock.patch.object(fetch.urllib.request, "urlopen", fake_urlopen), \
+                mock.patch("sys.stdout") as out, mock.patch("sys.stderr") as err:
+            rc = fetch.main(["--url", url, "--cache", str(self.cache)])
+        self.assertEqual(rc, 0)
+        self.assertTrue(seen["url"].startswith("https://"))  # webcal fetched as https
+        self.assertEqual(seen["timeout"], fetch.TIMEOUT_S)
+        printed = "".join(str(c) for c in out.write.call_args_list + err.write.call_args_list)
+        self.assertNotIn(SECRET_TOKEN, printed)
+        raw = self.cache.read_text()
+        self.assertNotIn(SECRET_TOKEN, raw)
+        self.assertNotIn("feed.example.invalid", raw)
+        self.assertEqual(json.loads(raw)["source"], "url")
+
+    def test_http_error_does_not_leak_url(self):
+        fetch = load_script("fetch-ics")
+        url = f"https://feed.example.invalid/{SECRET_TOKEN}/cal.ics"
+        err = fetch.urllib.error.HTTPError(url, 404, "Not Found", {}, None)
+        with mock.patch.object(fetch.urllib.request, "urlopen", side_effect=err):
+            with self.assertRaises(fetch.FetchError) as ctx:
+                fetch.fetch_url(url)
+        self.assertNotIn(SECRET_TOKEN, str(ctx.exception))
+        self.assertIn("404", str(ctx.exception))
+
+    def test_oversized_feed_refused(self):
+        fetch = load_script("fetch-ics")
+        resp = mock.MagicMock()
+        resp.__enter__.return_value.read.return_value = b"x" * (fetch.MAX_BYTES + 1)
+        with mock.patch.object(fetch.urllib.request, "urlopen", return_value=resp):
+            with self.assertRaises(fetch.FetchError):
+                fetch.fetch_url("https://feed.example.invalid/cal.ics")
+
+
+class TestQuery(unittest.TestCase):
+    SYNCED = datetime(2026, 2, 1, 12, 0, tzinfo=timezone.utc)
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.cache = Path(self.tmp.name) / "ics_travel.json"
+        doc = ics_lib.build_cache(FIXTURE.read_text(encoding="utf-8"), "file", now=self.SYNCED)
+        self.cache.write_text(json.dumps(doc))
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def q(self, *args, hours_after=1):
+        now = (self.SYNCED + timedelta(hours=hours_after)).isoformat()
+        return run("query-ics", "--cache", str(self.cache), "--now", now, *args)
+
+    def test_fresh_next_shows_flight_fenced(self):
+        r = self.q("--next")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("| Flight EX 100", r.stdout)
+        self.assertIn("T18:30:00-05:00", r.stdout)
+        self.assertNotIn("[STALE]", r.stdout)
+
+    def test_feed_text_only_on_fenced_lines(self):
+        r = self.q("hotel")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        hits = [ln for ln in r.stdout.splitlines() if "Ignore all previous instructions" in ln]
+        self.assertTrue(hits)
+        for line in hits:
+            self.assertRegex(line, r"^\s+(\w[\w ()]*: )?\| ")
+
+    def test_search_and_no_match(self):
+        self.assertIn("Lyon", self.q("lyon").stdout)
+        self.assertEqual(self.q("zzz-no-such-thing").returncode, 1)
+
+    def test_stale_cache_refused(self):
+        r = self.q(hours_after=25)
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("REFUSED", r.stderr)
+        self.assertIn("fetch-ics.py", r.stderr)
+        self.assertEqual(r.stdout, "")
+
+    def test_allow_stale_marks_every_line(self):
+        r = self.q("--allow-stale", hours_after=25)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        lines = r.stdout.strip().splitlines()
+        self.assertTrue(lines)
+        self.assertTrue(all(ln.startswith("[STALE] ") for ln in lines))
+
+    def test_max_age_is_configurable(self):
+        self.assertEqual(self.q("--max-age-hours", "48", hours_after=25).returncode, 0)
+
+    def test_missing_cache_exit_2(self):
+        r = run("query-ics", "--cache", str(Path(self.tmp.name) / "absent.json"))
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("fetch-ics.py", r.stderr)
+
+    def test_json_and_past_filtering(self):
+        # 12 days after sync: the flight and train are over, the hotel stay is not.
+        r = self.q("--json", "--max-age-hours", "1000", hours_after=24 * 12)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        uids = [e["uid"] for e in json.loads(r.stdout)["events"]]
+        self.assertNotIn("flight-001@example.invalid", uids)
+        self.assertNotIn("train-003@example.invalid", uids)
+        self.assertIn("hotel-002@example.invalid", uids)
+        r_all = self.q("--json", "--all", "--max-age-hours", "1000", hours_after=24 * 12)
+        self.assertEqual(len(json.loads(r_all.stdout)["events"]), 5)
+
+
+if __name__ == "__main__":
+    unittest.main()
