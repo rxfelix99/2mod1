@@ -1,4 +1,4 @@
-# DTG: 202612041358
+# DTG: 202612041404
 [workspace]
 name = "2mod1"
 mode = "1mod"                      # "1mod" ($20/mo single-exec baseline) or "2mod" ($40/mo dual-exec watch model)
@@ -78,6 +78,6 @@ trace_header_dtg = true            # Deny a net-new header DTG that matches no c
 
 [versions]
 claude_code = "2.1.332"
-antigravity_cli = "1.5.17"
+antigravity_cli = "1.5.24"
 python_min = "3.9"
 sqlite_min = "3.35"

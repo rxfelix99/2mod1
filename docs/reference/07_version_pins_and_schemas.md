@@ -1,9 +1,9 @@
-<!-- DTG: 202611271544 -->
+<!-- DTG: 202612041404 -->
 # Section 7 — Version Pins, Transcript Schemas, and Clean-VM Baseline
 
 ## 7.1 Pinned Tool Versions (`2mod1.toml` `[versions]`)
 - **Claude Code CLI (`claude`):** `2.1.332` verified in `S3.1` (`2.1.304` baseline schema)
-- **Google Antigravity CLI (`agy`):** `1.5.17` verified in `S3.1` (`1.5.11` baseline schema)
+- **Google Antigravity CLI (`agy`):** `1.5.24` on a clean-VM fresh install for `v0.3.0` (`1.5.17` verified in `S3.1`; `1.5.11` baseline schema)
 - **Git:** `2.54.0` (Xcode Command Line Tools (CLT))
 - **Python:** `3.9+` (verified on stock macOS `3.9.6` and Homebrew `3.15.1`)
 - **SQLite:** `3.35+` with Full-Text Search 5 (`fts5`) enabled (`3.54.0` verified)
