@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202611271544 | STATUS: CURRENT
+# DTG: 202612041355 | STATUS: CURRENT
 from __future__ import annotations
 
 import argparse
@@ -11,6 +11,103 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from lib.config import load_config, resolve_path  # noqa: E402
 from lib.dtg import now_dtg  # noqa: E402
+
+# --- Named-file inlining -------------------------------------------------------------------------
+# The peer runs with no tools, so a path in the artifact is a reference it cannot open. Every file the
+# artifact names that resolves inside the workspace (or memory_dir) is pasted into the packet, fenced.
+# A named file that looks like a credential refuses the whole review before any model is called.
+NAMED_FILE_REFUSED_RC = 3
+NAMED_FILE_MAX_BYTES = 200_000
+CREDENTIAL_DIR_NAMES = {".ssh", ".gnupg", ".aws", ".password-store", "keychains", "secrets"}
+CREDENTIAL_FILE_NAMES = {".env", ".netrc", ".pgpass", ".npmrc", ".pypirc"}
+KEY_MATERIAL_SUFFIXES = (".pem", ".key", ".p12", ".pfx", ".kdbx", ".keychain", ".keychain-db")
+SECRET_STEM_RE = re.compile(r"(^|[_.\-])(secrets?|credentials?|passwords?|passwd|apikey|api_key|tokens?)$", re.I)
+SSH_KEY_NAME_RE = re.compile(r"^id_(rsa|dsa|ecdsa|ed25519)", re.I)
+PATH_MENTION_RE = re.compile(
+    r"(?<![\w/.~-])(~?/?(?:[\w.-]+/)*\.?[\w-]+(?:\.[\w-]+)*\.[A-Za-z][A-Za-z0-9]{0,7}|~?/?(?:[\w.-]+/)*\.[A-Za-z][\w-]*)(?::\d+(?:-\d+)?)?"
+)
+
+
+def sensitive_reason(path: Path) -> str | None:
+    """Why a path must never be sent to a model, or None."""
+    parts = [p.lower() for p in path.parts]
+    for d in parts[:-1]:
+        if d in CREDENTIAL_DIR_NAMES:
+            return f"inside a credential directory ({d})"
+    name = path.name.lower()
+    if name in CREDENTIAL_FILE_NAMES or name.startswith(".env."):
+        return f"credential file ({path.name})"
+    if name.endswith(KEY_MATERIAL_SUFFIXES):
+        return f"key material ({path.name})"
+    if SSH_KEY_NAME_RE.match(name):
+        return f"ssh key ({path.name})"
+    stem = name.split(".", 1)[0] if not name.startswith(".") else name[1:].split(".", 1)[0]
+    if SECRET_STEM_RE.search(stem):
+        return f"secret-like name ({path.name})"
+    return None
+
+
+def extract_path_mentions(text: str) -> list[str]:
+    """Path-like tokens in order of first mention (a bare word counts only with an extension or a leading dot)."""
+    seen: list[str] = []
+    for m in PATH_MENTION_RE.finditer(text):
+        tok = m.group(1).rstrip(".")
+        if tok and tok not in seen and not tok.startswith(("http", "www.")):
+            seen.append(tok)
+    return seen
+
+
+def _inside(p: Path, roots: tuple[Path, ...]) -> bool:
+    return any(p == r or r in p.parents for r in roots)
+
+
+def inline_named_files(text: str, root: Path, roots: tuple[Path, ...]) -> tuple[list[tuple[str, str]], list[tuple[str, str]], list[tuple[str, str]]]:
+    """Return (inlined [(name, body)], not_inlined [(name, reason)], refused [(name, reason)])."""
+    inlined: list[tuple[str, str]] = []
+    skipped: list[tuple[str, str]] = []
+    refused: list[tuple[str, str]] = []
+    for tok in extract_path_mentions(text):
+        p = Path(tok).expanduser()
+        p = p if p.is_absolute() else root / p
+        try:
+            resolved = p.resolve()
+        except OSError:
+            continue
+        if not resolved.is_file():
+            continue
+        why = sensitive_reason(p) or sensitive_reason(resolved)
+        if why:
+            refused.append((tok, why))
+            continue
+        if not _inside(resolved, roots):
+            skipped.append((tok, "outside the workspace and memory_dir"))
+            continue
+        size = resolved.stat().st_size
+        if size > NAMED_FILE_MAX_BYTES:
+            skipped.append((tok, f"{size} B over the {NAMED_FILE_MAX_BYTES} B cap"))
+            continue
+        try:
+            inlined.append((tok, resolved.read_text(encoding="utf-8")))
+        except UnicodeDecodeError:
+            skipped.append((tok, "not UTF-8 text"))
+    return inlined, skipped, refused
+
+
+def fence_for(body: str) -> str:
+    longest = max((len(m) for m in re.findall(r"`{3,}", body)), default=0)
+    return "`" * max(3, longest + 1)
+
+
+def render_named_files(inlined: list[tuple[str, str]], skipped: list[tuple[str, str]]) -> str:
+    if not inlined and not skipped:
+        return ""
+    out = ["", "---", "NAMED FILES (the artifact names these by path; their contents follow):"]
+    for name, body in inlined:
+        fence = fence_for(body)
+        out += [f"### {name}", fence, body.rstrip("\n"), fence]
+    for name, why in skipped:
+        out.append(f"### {name} — NOT INLINED ({why}): treat any claim about its contents as NOT VERIFIED.")
+    return "\n".join(out) + "\n"
 
 
 def extract_section(text: str, heading: str) -> str:
@@ -62,11 +159,24 @@ def main(argv: list[str] | None = None) -> int:
         print(f"ERROR: artifact not found: {artifact_path}", file=sys.stderr)
         return 1
 
+    artifact_why = sensitive_reason(artifact_path) or sensitive_reason(artifact_path.resolve())
+    if artifact_why:
+        print(f"NAMED_FILE_REFUSED: artifact {artifact_path} is a {artifact_why}; no model called.", file=sys.stderr)
+        return NAMED_FILE_REFUSED_RC
+
     contract = (root / "reviews" / "_peer_review_contract.md").read_text(encoding="utf-8")
     body = artifact_path.read_text(encoding="utf-8")
+    roots = (root.resolve(), resolve_path(root, cfg, "memory_dir").resolve())
+    inlined, skipped, refused = inline_named_files(body, root, roots)
+    if refused:
+        for name, why in refused:
+            print(f"NAMED_FILE_REFUSED: {name} ({why})", file=sys.stderr)
+        print("Remove or reword those mentions; no model called.", file=sys.stderr)
+        return NAMED_FILE_REFUSED_RC
     prompt = (
         f"{contract}\n\nUse NO tools; reason from the text only.\n\n"
         f"---\nARTIFACT ({artifact_path.name}):\n{body}\n"
+        f"{render_named_files(inlined, skipped)}"
     )
 
     agents = cfg.get("agents", {})
@@ -85,6 +195,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.dry_run:
         print("DRY_RUN:", " ".join(cmd[:-1]), "<prompt>")
+        print(f"NAMED_FILES: inlined={[n for n, _ in inlined]} not_inlined={[n for n, _ in skipped]}")
         return 0
 
     proc = subprocess.run(cmd, cwd=str(root), capture_output=True, text=True)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202611180931 | STATUS: CURRENT
+# DTG: 202612041355 | STATUS: CURRENT
 from __future__ import annotations
 
 import argparse
@@ -14,6 +14,34 @@ from lib.dtg import validate_dtg_file  # noqa: E402
 
 LINK_RE = re.compile(r"\[[^\]]+\]\(([^)#\s]+)\)")
 WIKILINK_RE = re.compile(r"\[\[([^\]]+)\]\]")
+HEADING_RE = re.compile(r"^#{1,6} .*$", re.MULTILINE)
+SHAPE_BIG_BYTES, SHAPE_CURRENT_BYTES = 20000, 3000
+
+
+def current_block_bytes(text: str) -> int | None:
+    """Byte length of the `## Current` block when it is the record's first heading, else None."""
+    heads = list(HEADING_RE.finditer(text))
+    if not heads or not heads[0].group(0).startswith("## Current"):
+        return None
+    end = heads[1].start() if len(heads) > 1 else len(text)
+    return len(text[heads[0].start():end].encode("utf-8"))
+
+
+def shape_warnings(mem_dir: Path, big: int = SHAPE_BIG_BYTES, current: int = SHAPE_CURRENT_BYTES) -> list[str]:
+    """Warn-only: a record over `big` bytes should open with a `## Current` block of at most `current` bytes."""
+    out = []
+    for md in sorted(mem_dir.glob("*.md")):
+        if md.name == "MEMORY.md" or md.name.startswith("INDEX_"):
+            continue
+        raw = md.read_bytes()
+        if len(raw) <= big:
+            continue
+        cur = current_block_bytes(raw.decode("utf-8", errors="replace"))
+        if cur is None:
+            out.append(f"{md.name} is {len(raw)} B with no leading ## Current block")
+        elif cur > current:
+            out.append(f"{md.name} is {len(raw)} B and its ## Current block is {cur} B (> {current} B)")
+    return out
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -83,6 +111,13 @@ def main(argv: list[str] | None = None) -> int:
         st = subprocess.run(["git", "-C", str(mem_dir), "status", "--porcelain"], capture_output=True, text=True)
         if st.stdout.strip():
             errors.append(f"MEMORY_GIT_DIRTY: {st.stdout.strip()}")
+
+    for w in shape_warnings(
+        mem_dir,
+        int(caps.get("record_shape_big_bytes", SHAPE_BIG_BYTES)),
+        int(caps.get("record_current_max_bytes", SHAPE_CURRENT_BYTES)),
+    ):
+        print(f"MEMORY_WARN: shape: {w}")
 
     if errors:
         for e in errors:

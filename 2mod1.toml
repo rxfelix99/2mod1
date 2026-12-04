@@ -1,4 +1,4 @@
-# DTG: 202611271544
+# DTG: 202612041358
 [workspace]
 name = "2mod1"
 mode = "1mod"                      # "1mod" ($20/mo single-exec baseline) or "2mod" ($40/mo dual-exec watch model)
@@ -41,6 +41,8 @@ memory_md_max_bytes = 17000        # MEMORY.md cap
 index_md_max_bytes = 24000         # Per-INDEX_*.md cap
 index_entry_max_bytes = 400        # Per-bullet cap inside INDEX_*.md
 personality_max_bytes = 8000       # Single-slot personality cap per agent (overlay/personality/exec_{a,b}.md)
+record_shape_big_bytes = 20000     # Memory record size above which a leading ## Current block is expected (warn only)
+record_current_max_bytes = 3000    # Max bytes of that ## Current block (warn only)
 
 [personality]
 # Fail-closed P1 input list: empty by default. P1 reads ONLY paths listed here or passed via --transcript.
@@ -71,6 +73,8 @@ banned_bash_regex = [
   'grep\s+-[a-zA-Z]*r[a-zA-Z]*\s+.*(\.claude|\.gemini)'
 ]
 banned_mcp_args = []               # Format: "tool_substring:forbidden_arg_key"
+block_ssh_osascript = true         # Deny osascript sent over ssh (remote consent prompt hangs, fails -1712)
+trace_header_dtg = true            # Deny a net-new header DTG that matches no clock reading this session
 
 [versions]
 claude_code = "2.1.332"

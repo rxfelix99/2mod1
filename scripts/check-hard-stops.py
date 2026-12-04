@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202611271544 | STATUS: CURRENT
+# DTG: 202612041355 | STATUS: CURRENT
 from __future__ import annotations
 
 import argparse
@@ -23,6 +23,58 @@ READ_TOOLS = {"Read", "Grep", "Glob", "read_file", "view_file", "grep_search", "
 BASH_READ_CMD_RE = re.compile(
     r"(?:^|[;|&(]\s*)(?:sudo\s+|env\s+)?(?:cat|head|tail|less|more|grep|egrep|fgrep|rg|ag|ls|find|fd|cp|mv|sed|awk|strings|sqlite3|wc|diff|cmp|xxd|od)\b"
 )
+
+
+SHELL_PREFIX_WORDS = {"sudo", "env", "command", "nohup", "time", "nice", "exec", "caffeinate"}
+ASSIGN_WORD_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
+OSASCRIPT_WORD_RE = re.compile(r"(?<![\w.-])osascript\b")
+HEREDOC_RE = re.compile(r"<<(-?)\s*\\?([\"']?)([\w.-]+)\2")
+SSH_OSASCRIPT_REASON = (
+    "SSH_OSASCRIPT_DENIED: osascript sent over ssh. The remote Mac's Automation consent prompt has nobody "
+    "to answer it, so the call hangs (about 2 minutes) and fails with -1712. Read the state from files, "
+    "plists or launchctl instead, or ask the user to run it at that Mac's console."
+)
+
+
+def _first_command_word(segment: str) -> tuple[str, str]:
+    """Return (command name, rest) for one shell segment, skipping prefixes, assignments and `timeout N`."""
+    words = segment.split()
+    k = 0
+    while k < len(words):
+        w = words[k]
+        if w in SHELL_PREFIX_WORDS or ASSIGN_WORD_RE.match(w):
+            k += 1
+        elif w == "timeout" and k + 1 < len(words):
+            k += 2
+        else:
+            break
+    if k >= len(words):
+        return "", ""
+    return Path(words[k]).name, " ".join(words[k + 1:])
+
+
+def ssh_osascript_trap(cmd: str) -> bool:
+    """True if an ssh call's remote command, or the heredoc fed to it, runs osascript."""
+    if "ssh" not in cmd or not OSASCRIPT_WORD_RE.search(cmd):
+        return False
+    lines = cmd.split("\n")
+    for i, line in enumerate(lines):
+        for seg in re.split(r"\|\||&&|[;|&]", line):
+            name, rest = _first_command_word(seg)
+            if name != "ssh":
+                continue
+            if OSASCRIPT_WORD_RE.search(rest):
+                return True
+            m = HEREDOC_RE.search(seg)
+            if m:
+                body = []
+                for ln in lines[i + 1:]:
+                    if (ln.strip("\t") if m.group(1) else ln) == m.group(3):
+                        break
+                    body.append(ln)
+                if OSASCRIPT_WORD_RE.search("\n".join(body)):
+                    return True
+    return False
 
 
 def _extract_target_path(tool_input: dict) -> str:
@@ -60,6 +112,8 @@ def check_payload(payload: dict, cfg: dict) -> tuple[bool, str, str | None]:
         for pat in hs.get("banned_bash_regex", []):
             if re.search(pat, cmd):
                 return False, f"BANNED_BASH_PATTERN: matched {pat!r}", None
+        if hs.get("block_ssh_osascript", True) and ssh_osascript_trap(cmd):
+            return False, SSH_OSASCRIPT_REASON, None
         if BASH_READ_CMD_RE.search(cmd):
             for prot in hs.get("protected_read_paths", []):
                 if prot and (prot in cmd or (prot.endswith("/") and re.search(rf"(?:^|[\s/'\"=]){re.escape(prot.rstrip('/'))}(?:\b|/|$)", cmd))):
@@ -82,9 +136,17 @@ def check_payload(payload: dict, cfg: dict) -> tuple[bool, str, str | None]:
                 return False, f"BANNED_MCP_ARG: {tool_name} forbids {bad_arg}", None
 
     if _DTG_MOD is not None:
+        session_id = str(payload.get("session_id") or "")
+        _DTG_MOD.record_date_reading(tool_name, tool_input, session_id)
         future_err = _DTG_MOD.check_future_dtg_deny(tool_name, tool_input)
         if future_err:
             return False, future_err, None
+        if hs.get("trace_header_dtg", True):
+            trace_err = _DTG_MOD.check_header_dtg_trace(
+                tool_name, tool_input, session_id, str(payload.get("transcript_path") or ""), payload.get("cwd")
+            )
+            if trace_err:
+                return False, trace_err, None
         advisory = _DTG_MOD.check_header_dtg_warn(tool_name, tool_input)
         if advisory:
             return True, "HARD_STOPS_OK", advisory

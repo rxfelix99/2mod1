@@ -1,4 +1,4 @@
-<!-- DTG: 202611271544 -->
+<!-- DTG: 202612041358 -->
 # Section 3 — Configuration (`2mod1.toml` and `2mod1.overlay.toml`)
 
 `scripts/lib/config.py` loads `2mod1.toml` and deep-merges `<overlay_root>/2mod1.overlay.toml` if present (`$TWOMOD1_OVERLAY` overrides `[workspace] overlay_root`). Python `3.11+` uses standard-library `tomllib`; Python `3.9`–`3.10` uses the built-in `_fallback_toml_loads` parser verified for parity in `tests/test_config_and_watch.py`.
@@ -28,6 +28,8 @@
 | `overlay.override_skills` | list[str] | `[]` | `sync-skills.py` |
 | `hooks.<event>` | list[str] | `[]` | `run-hook.py` (`session_start`, `user_prompt_submit`, `pre_invocation`, `pre_tool_use`, `hanging_items_cmd`, `turnover_status_cmd`) |
 | `hard_stops.*` | list[str] | `["overlay/WATCH.md"]` / `[]` / regexes | `check-hard-stops.py` (`protected_paths`, `protected_read_paths`, `banned_bash_regex`, `banned_mcp_args`) |
+| `hard_stops.block_ssh_osascript` / `trace_header_dtg` | bool | `true` / `true` | `check-hard-stops.py` (ssh `osascript` deny; untraced header-DTG deny) |
+| `caps.record_shape_big_bytes` / `record_current_max_bytes` | int | `20000` / `3000` | `check-memory-banks.py` (record-shape warning) |
 | `versions.claude_code` | string | `"2.1.332"` | Docs and schema pins |
 | `versions.antigravity_cli` | string | `"1.5.17"` | Docs and schema pins |
 | `versions.python_min` / `sqlite_min` | string | `"3.9"` / `"3.35"` | Prerequisites |
