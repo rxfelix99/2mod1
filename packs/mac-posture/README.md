@@ -1,4 +1,4 @@
-<!-- DTG: 202612070137 -->
+<!-- DTG: 202612070146 -->
 # mac-posture — reference overlay pack
 
 A zero-dependency (Python 3.9+ standard library and stock macOS tools) security audit of the Mac you are on. It changes nothing and needs no sudo. Each run is kept as a dated record, the next run reports what drifted, and in `2mod` mode the off-watch exec reviews the findings when something actionable changed. It changes nothing in the core skeleton.
@@ -39,7 +39,7 @@ python3 overlay/scripts/diff-posture.py
 
 ## Admin-only checks (optional)
 
-Boot security policy, listening sockets of all processes, system profiles, the number of FileVault users, passwordless sudo grants and every user's background items need root. Until you collect them they show `needs_admin`; a collection older than 7 days counts as not collected.
+Boot security policy, listening sockets of all processes, system profiles, the number of FileVault users, passwordless sudo grants and background (login) items need root. The audit never runs `sfltool dumpbtm` itself, because macOS answers an unprivileged call with an admin password dialog; check `C21` therefore always shows `needs_admin`, and the items appear under `A06`. Until you collect them they show `needs_admin`; a collection older than 7 days counts as not collected.
 
 **Read `overlay/scripts/collect-admin.sh` and `overlay/scripts/posture_lib.py` before you run this.** Both sit in a folder your account can write, so any process running as you could edit them and wait for your sudo. Do not run it on a Mac you already suspect.
 

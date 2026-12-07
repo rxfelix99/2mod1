@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202612070137 | STATUS: CURRENT
+# DTG: 202612070146 | STATUS: CURRENT
 """Tests for the mac-posture overlay pack (invented fixtures only; no command touches the host)."""
 from __future__ import annotations
 
@@ -9,11 +9,13 @@ import io
 import json
 import os
 import plistlib
+import subprocess
 import sys
 import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from unittest import mock
 
 PACK = Path(__file__).resolve().parents[1]
 SCRIPTS = PACK / "scripts"
@@ -91,7 +93,6 @@ def fake_responses():
         "dscl . -read /Groups/admin": (0, "GroupMembership: root alice", ""),
         "profiles status": (0, "Enrolled via DEP: No\nMDM enrollment: No", ""),
         "profiles list": (0, "There are no configuration profiles installed for user 'alice'", ""),
-        "sfltool dumpbtm": (0, BTM % 1, ""),
         "sw_vers": (0, "ProductName:\tmacOS\nProductVersion:\t99.1\nBuildVersion:\t99A1", ""),
     }
 
@@ -115,7 +116,7 @@ class Host(unittest.TestCase):
         return None, "", "FileNotFoundError"
 
     def ctx(self, **kw):
-        return lib.Context(run=self.runner, home=HOME, now=self.clock, uid=501,
+        return lib.Context(run=self.runner, home=HOME, now=self.clock,
                            launch_dirs=[self.agents], managed_dir=self.tmp / "managed", **kw)
 
     def audit(self, seconds=1):
@@ -183,10 +184,10 @@ class TestChecks(Host):
         self.assertIn("sshd", c["observed"])
         self.assertIn("screensharing", c["observed"])
 
-    def test_background_items_degrade_without_own_records(self):
-        self.responses["sfltool dumpbtm"] = (0, " Records for UID 0 : x\n", "")
-        self.audit()
-        self.assertEqual(self.checks()["C21"]["status"], "needs_admin")
+    def test_background_item_generation_does_not_change_the_hash(self):
+        first, second = lib.parse_btm(BTM % 1), lib.parse_btm(BTM % 2)
+        self.assertEqual(len(first), 1)
+        self.assertEqual(first, second)
 
     def test_pending_updates_named(self):
         self.responses["defaults read /Library/Preferences/com.apple.SoftwareUpdate "
@@ -218,6 +219,33 @@ class TestChecks(Host):
         with self.assertRaises(FileExistsError):
             lib.write_record(self.records, {}, self.clock)
         self.assertEqual(len(list(self.records.iterdir())), 1)
+
+
+class TestNoAdminDialog(Host):
+    """`sfltool` raises a macOS admin dialog on every unprivileged call: never spawn it."""
+
+    def test_unprivileged_audit_never_calls_sfltool(self):
+        spawned = []
+
+        def fake_run(argv, **kwargs):  # nothing real is executed
+            spawned.append(list(argv))
+            rc, out, err = self.runner(argv)
+            return subprocess.CompletedProcess(argv, rc or 0, out.encode(), err.encode())
+
+        with mock.patch.object(lib.subprocess, "run", side_effect=fake_run):
+            for updates in (False, True):
+                self.clock += timedelta(seconds=1)
+                ctx = lib.Context(home=HOME, now=self.clock, check_updates=updates,
+                                  launch_dirs=[self.agents], managed_dir=self.tmp / "managed")
+                with contextlib.redirect_stdout(io.StringIO()):
+                    self.assertEqual(audit.main(["--dir", str(self.records)], ctx), 0)
+        self.assertIn(["sw_vers"], spawned)  # the recorder saw the audit's commands
+        self.assertEqual([a for a in spawned if "sfltool" in " ".join(a)], [])
+        self.assertEqual(self.checks()["C21"]["status"], "needs_admin")
+
+    def test_collector_still_gathers_background_items(self):
+        script = (SCRIPTS / "collect-admin.sh").read_text(encoding="utf-8")
+        self.assertIn("collect A06 /usr/bin/sfltool dumpbtm", script)
 
 
 class TestHostileInput(Host):
@@ -271,9 +299,8 @@ class TestDrift(Host):
         self.assertEqual([c for c, _, _ in delta["status"]], ["C01"])
         self.assertEqual((delta["observed"], delta["inventory"]), ([], []))
 
-    def test_btm_generation_is_not_drift(self):
+    def test_unchanged_host_has_no_drift(self):
         self.audit()
-        self.responses["sfltool dumpbtm"] = (0, BTM % 2, "")
         self.audit()
         self.assertIn("No drift.", self.diff()[1])
 

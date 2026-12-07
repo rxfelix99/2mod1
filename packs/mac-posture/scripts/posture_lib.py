@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202612070137 | STATUS: CURRENT
+# DTG: 202612070146 | STATUS: CURRENT
 """Checks, parsers, sanitizer, records and drift for the mac-posture pack (`mac_posture/1`).
 
 Read-only by construction: every command here queries state; none changes it.
@@ -31,7 +31,7 @@ EXCERPT_CAP = 300
 ITEM_CAP = 1000
 FW = "/usr/libexec/ApplicationFirewall/socketfilterfw"
 INVENTORY_IDS = ("C16", "C17", "C19", "C20", "C21", "A02", "A03", "A05", "A06")
-REVIEW_INVENTORY_IDS = ("C17", "C19", "C20", "C21")
+REVIEW_INVENTORY_IDS = ("C17", "C19", "C20", "C21", "A06")
 
 UUID_RE = re.compile(r"[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}")
 ECID_RE = re.compile(r"0x[0-9A-Fa-f]{12,}|\bECID\b\s*[:=]?\s*[0-9A-Fa-f]{8,}")
@@ -79,12 +79,11 @@ def run_command(argv, timeout: int = 60):
 
 
 class Context:
-    def __init__(self, run=None, home=None, now=None, uid=None, check_updates=False,
+    def __init__(self, run=None, home=None, now=None, check_updates=False,
                  launch_dirs=None, managed_dir="/Library/Managed Preferences"):
         self.run = run or run_command
         self.home = str(home or Path.home())
         self.now = now or datetime.now(timezone.utc)
-        self.uid = os.getuid() if uid is None else uid
         self.check_updates = check_updates
         self.launch_dirs = launch_dirs or [
             Path("/Library/LaunchAgents"), Path("/Library/LaunchDaemons"),
@@ -415,14 +414,9 @@ def parse_btm(out, home=""):
 
 
 def check_background_items(ctx):
-    argv = ["sfltool", "dumpbtm"]
-    rc, out, _, raw = ran(ctx, argv)
-    if rc is None:
-        return failed(argv, rc, raw)
-    if rc != 0 or not re.search(rf"Records for UID {ctx.uid}\b", out):
-        return result("needs_admin", "background items not fully readable without sudo",
-                      rc, argv, raw, [])
-    return inventory(parse_btm(out, ctx.home), rc, argv, "background items")
+    """Never runs `sfltool dumpbtm`: unprivileged, it raises a macOS admin dialog each call.
+    The sudo collector gathers the same data as A06."""
+    return result("needs_admin", "collected only by the sudo collector (A06)", None, [], "", [])
 
 
 def check_os_version(ctx):
