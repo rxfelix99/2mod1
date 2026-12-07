@@ -16,4 +16,4 @@ All 8 canonical skills live once in `skills/<name>/SKILL.md` (`harness: "both" |
 
 ## Optional overlay packs
 
-Overlay packs ship tracked under `packs/` and are installed into `overlay/` by copying; they are not canonical skills and nothing loads them until installed. `packs/ics-travel/` (skill `query-travel`) answers itinerary questions from a read-only `.ics` cache: see its `README.md`.
+Overlay packs ship tracked under `packs/` and are installed into `overlay/` by copying; they are not canonical skills and nothing loads them until installed. `packs/ics-travel/` (skill `query-travel`) answers itinerary questions from a read-only `.ics` cache: see its `README.md`. `packs/mac-posture/` (skill `audit-mac`) audits this Mac's security posture without changing it, keeps dated records and reports drift: see its `README.md`.
