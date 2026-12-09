@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202612070137 | STATUS: CURRENT
+# DTG: 202612091553 | STATUS: CURRENT
 """Render the newest record and its drift as airlocked text for a peer reviewer.
 
 Usage:
@@ -21,6 +21,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import posture_lib as lib  # noqa: E402
+import triage_lib as tri  # noqa: E402
 
 
 def defang(text: str) -> str:
@@ -54,6 +55,9 @@ def render(paths) -> str:
         for it in c.get("items", []):
             lines.append(f"|   {lib.clean(it.get('key'))} {lib.clean(it.get('detail'))}".rstrip())
     lines += ["", "## Drift"] + drift_report(paths)
+    events = tri.load_events(paths[-1].parent / "events")
+    if events:
+        lines += ["", "## Log triage"] + tri.render_lines(events[-1][1], reduce=True)
     return defang("\n".join(lines)) + "\n"
 
 

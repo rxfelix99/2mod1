@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202612070137 | STATUS: CURRENT
+# DTG: 202612091553 | STATUS: CURRENT
 """Report drift between audit records, and track which record was peer reviewed.
 
 Usage:
@@ -20,6 +20,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import posture_lib as lib  # noqa: E402
+import triage_lib as tri  # noqa: E402
 
 
 def report(paths) -> list:
@@ -75,12 +76,16 @@ def main(argv=None) -> int:
                 return 2
             mark_reviewed(paths[-1], review)
             print(f"MARKED reviewed: {paths[-1].name}")
+            if tri.mark_reviewed(records / "events", review, paths[-1].resolve().parents[2]):
+                print("MARKED reviewed: newest log triage record")
             return 0
         lines = report(paths)
         due, reason = lib.review_due(paths, args.review)
     except (OSError, ValueError, KeyError, TypeError) as exc:
         print(f"REFUSED: cannot compare records: {lib.clean(exc)}", file=sys.stderr)
         return 2
+    if not due and tri.review_pending(records / "events"):
+        due, reason = True, "log triage flagged something not yet reviewed"
     print("\n".join(lines))
     print(f"peer review: {'due' if due else 'not due'} ({reason})")
     return 0

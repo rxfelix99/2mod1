@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202612081703 | STATUS: CURRENT
+# DTG: 202612091552 | STATUS: CURRENT
 """Checks, parsers, sanitizer, records and drift for the mac-posture pack (`mac_posture/1`).
 
 Read-only by construction: every command here queries state; none changes it.
@@ -510,7 +510,7 @@ ADMIN_CHECKS = [
     ("A01", "Boot security policy", "macOS Recovery > Startup Security Utility"),
     ("A02", "Listening sockets, all processes", "Quit or reconfigure the listening service"),
     ("A03", "System configuration profiles", "System Settings > General > Device Management"),
-    ("A04", "FileVault-enabled users", "System Settings > Privacy & Security > FileVault"),
+    ("A04", "FileVault user list", "System Settings > Privacy & Security > FileVault"),
     ("A05", "Passwordless sudo grants", "sudo visudo (remove NOPASSWD entries you did not intend)"),
     ("A06", "Background items, all users", "System Settings > General > Login Items & Extensions"),
 ]
@@ -783,7 +783,8 @@ def derive_admin(tmp: Path, arch: str) -> list:
     rc, out = _raw(tmp, "A04")
     if rc == 0:
         count = len([ln for ln in out.splitlines() if "," in ln and UUID_RE.search(ln)])
-        add("A04", "info", f"{count} FileVault-enabled users", rc, ["fdesetup", "list"])
+        add("A04", "info", f"{count} users on the FileVault list (enabled or not; see C04)", rc,
+            ["fdesetup", "list"])
     else:
         add("A04", "unreadable", "fdesetup list failed", rc, ["fdesetup", "list"])
 

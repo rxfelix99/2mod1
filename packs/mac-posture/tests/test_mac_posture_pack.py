@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202612081702 | STATUS: CURRENT
+# DTG: 202612091552 | STATUS: CURRENT
 """Tests for the mac-posture overlay pack (invented fixtures only; no command touches the host)."""
 from __future__ import annotations
 
@@ -388,7 +388,7 @@ class TestAdminCollector(Host):
         doc = json.loads(text)
         got = {c["id"]: c for c in doc["checks"]}
         self.assertEqual(got["A01"]["observed"], "Reduced Security")
-        self.assertEqual(got["A04"]["observed"], "2 FileVault-enabled users")
+        self.assertEqual(got["A04"]["observed"], "2 users on the FileVault list (enabled or not; see C04)")
         self.assertEqual(got["A05"]["observed"], "1 NOPASSWD grants")
         self.assertNotIn("injected", got["A02"])
         self.assertNotIn("bob", json.dumps(got["A04"]))
