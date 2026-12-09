@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202612070146 | STATUS: CURRENT
+# DTG: 202612081702 | STATUS: CURRENT
 """Tests for the mac-posture overlay pack (invented fixtures only; no command touches the host)."""
 from __future__ import annotations
 
@@ -323,6 +323,22 @@ class TestDrift(Host):
         self.assertIn("peer review: due (inventory", out)
         self.assertIn("C17 added: bob", out)
 
+    def test_sharing_list_change_makes_a_review_due(self):
+        line = ('disabled services = {\n "com.openssh.sshd" => enabled\n'
+                ' "com.apple.screensharing" => %s\n}')
+        self.responses["launchctl print-disabled system"] = (0, line % "disabled", "")
+        self.audit()
+        review = self.tmp / "overlay" / "reviews" / "r.md"
+        review.parent.mkdir(parents=True)
+        review.write_text("## VERIFIED\nok\n")
+        self.assertEqual(self.diff("--mark-reviewed", str(review))[0], 0)
+        self.audit()
+        self.assertIn("peer review: not due", self.diff()[1])
+        self.responses["launchctl print-disabled system"] = (0, line % "enabled", "")
+        self.audit()
+        self.assertEqual(self.checks()["C15"]["status"], "warn")  # status did not move
+        self.assertIn("peer review: due (sharing services changed", self.diff()[1])
+
     def test_mark_reviewed_refuses_missing_file(self):
         self.audit()
         self.assertEqual(self.diff("--mark-reviewed", str(self.tmp / "none.md"))[0], 2)
@@ -407,6 +423,77 @@ class TestAdminCollector(Host):
         self.assertEqual(self.checks()["A01"]["status"], "warn")
         self.audit(seconds=9 * 86400)
         self.assertEqual(self.checks()["A05"]["status"], "needs_admin")
+
+
+class TestCollectorInstall(unittest.TestCase):
+    """The collector's own guards, called by sourcing it; sourcing runs nothing."""
+    SCRIPT = SCRIPTS / "collect-admin.sh"
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = Path(tmp.name).resolve()
+        self.folder = self.tmp / "install"
+        self.folder.mkdir()
+        os.chmod(self.folder, 0o755)
+        self.script = self.folder / "collect-admin.sh"
+        self.library = self.folder / "posture_lib.py"
+        for path in (self.script, self.library):
+            path.write_text("placeholder\n")
+            os.chmod(path, 0o644)
+
+    def call(self, function, *args):
+        return subprocess.run(
+            ["/bin/bash", "-c", 'source "$1"; shift; "$@"', "bash", str(self.SCRIPT), function,
+             *map(str, args)],
+            capture_output=True, text=True, timeout=30)
+
+    def trusted(self, uid=None):
+        return self.call("require_trusted", os.getuid() if uid is None else uid,
+                         self.folder, self.script, self.library)
+
+    def refused(self, done, reason, path):
+        self.assertEqual(done.returncode, 2, done.stderr)
+        self.assertIn(f"REFUSED: {reason}: {path}", done.stderr)
+
+    def test_accepts_an_install_owned_by_the_expected_user(self):
+        done = self.trusted()
+        self.assertEqual((done.returncode, done.stderr), (0, ""))
+
+    def test_refuses_files_not_owned_by_root(self):
+        self.refused(self.trusted(uid=0), "not owned by root", self.folder)
+
+    def test_refuses_group_or_world_writable_folder_script_or_library(self):
+        for path, safe in ((self.folder, 0o755), (self.script, 0o644), (self.library, 0o644)):
+            for bit in (0o020, 0o002):
+                with self.subTest(path=path.name, bit=oct(bit)):
+                    os.chmod(path, safe | bit)
+                    self.refused(self.trusted(), "group- or world-writable", path)
+                    os.chmod(path, safe)
+
+    def test_refuses_a_symlink_or_missing_file(self):
+        elsewhere = self.tmp / "elsewhere.py"
+        elsewhere.write_text("placeholder\n")
+        self.library.unlink()
+        self.refused(self.trusted(), "missing", self.library)
+        self.library.symlink_to(elsewhere)
+        self.refused(self.trusted(), "a symlink", self.library)
+
+    def test_refuses_without_one_absolute_records_folder(self):
+        for args in ((), ("overlay/audits/mac-posture",), ("/a", "/b")):
+            with self.subTest(args=args):
+                done = self.call("require_records_arg", *args)
+                self.assertEqual(done.returncode, 2, done.stderr)
+                self.assertIn("REFUSED: give the records folder", done.stderr)
+        self.assertEqual(self.call("require_records_arg", self.tmp).returncode, 0)
+
+    def test_guards_run_for_root_before_anything_is_collected(self):
+        text = self.SCRIPT.read_text(encoding="utf-8")
+        guard = text.index('require_trusted 0 "$here" "$here/collect-admin.sh" '
+                           '"$here/posture_lib.py"')
+        self.assertLess(guard, text.index("collect A01"))
+        self.assertLess(guard, text.index("/usr/bin/python3"))
+        self.assertLess(text.index('require_records_arg "$@"'), text.index("collect A01"))
 
 
 if __name__ == "__main__":

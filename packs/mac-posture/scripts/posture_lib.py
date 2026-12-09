@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202612070146 | STATUS: CURRENT
+# DTG: 202612081703 | STATUS: CURRENT
 """Checks, parsers, sanitizer, records and drift for the mac-posture pack (`mac_posture/1`).
 
 Read-only by construction: every command here queries state; none changes it.
@@ -724,6 +724,9 @@ def review_due(paths, force=False):
                if by_id(newest)[c].get("status") in ("fail", "warn")]
     if flagged:
         return True, "new failing or warning check since the last reviewed record"
+    # C15 names the enabled services, so a second one shows up while it stays "warn"
+    if any(entry[0] == "C15" for entry in delta["observed"]):
+        return True, "sharing services changed since the last reviewed record"
     if any(entry[0] in REVIEW_INVENTORY_IDS for entry in delta["inventory"]):
         return True, "inventory changed since the last reviewed record"
     return False, f"unchanged since {reviewed.name}"

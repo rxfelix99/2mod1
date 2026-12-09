@@ -4,7 +4,7 @@ description: "Runs a read-only security audit of this Mac with the mac-posture o
 harness: "both"
 metadata:
   node_type: "skill"
-  dtg: "202612070137"
+  dtg: "202612081703"
   pack: "mac-posture"
 ---
 # Audit Mac (mac-posture overlay pack)
@@ -15,7 +15,7 @@ From the workspace root:
 
 1. **Audit.** `python3 overlay/scripts/audit-mac.py`. Add `--check-updates` only when the user asks: it contacts Apple's update service. Exit 2 means nothing was recorded; report the line it printed.
 2. **Drift.** `python3 overlay/scripts/diff-posture.py` (add `--review` if the user asked for a review).
-3. **Summarize** fails, warnings and drift, each with its remedy path. Name checks that are `unreadable` or `error`; they are unknown, not passed. If checks show `needs_admin`, say that `sudo /bin/bash overlay/scripts/collect-admin.sh` is optional and that the user should read the script first.
+3. **Summarize** fails, warnings and drift, each with its remedy path. Name checks that are `unreadable` or `error`; they are unknown, not passed. If checks show `needs_admin`, say that the sudo collector is optional: the user installs it into its root-owned folder as `packs/mac-posture/README.md` ("Admin-only checks") gives it, reads the installed copies, then runs `sudo /bin/bash "/Library/Application Support/mac-posture/collect-admin.sh" "$PWD/overlay/audits/mac-posture"`. Never offer the copy in `overlay/scripts`.
 4. **Peer review, only when step 2 printed `peer review: due`:**
    - On the first review, tell the user first: it sends this Mac's inventory (user names, software, listening services) to the off-watch exec's model provider. Wait for a yes.
    - `python3 overlay/scripts/render-posture.py --out overlay/audits/mac-posture/review_input.md`

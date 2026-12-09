@@ -1,7 +1,7 @@
-<!-- DTG: 202612070146 -->
+<!-- DTG: 202612081703 -->
 # mac-posture — reference overlay pack
 
-A zero-dependency (Python 3.9+ standard library and stock macOS tools) security audit of the Mac you are on. It changes nothing and needs no sudo. Each run is kept as a dated record, the next run reports what drifted, and in `2mod` mode the off-watch exec reviews the findings when something actionable changed. It changes nothing in the core skeleton.
+A zero-dependency (Python 3.9+ standard library and stock macOS tools) security audit of the Mac you are on. It changes nothing and needs no sudo. Each run is kept as a dated record, the next run reports what drifted, and in `2mod` mode the off-watch exec reviews the findings when something actionable changed, including the list of enabled sharing services. It changes nothing in the core skeleton.
 
 | File | Role |
 |---|---|
@@ -9,7 +9,7 @@ A zero-dependency (Python 3.9+ standard library and stock macOS tools) security 
 | `scripts/audit-mac.py` | Runs the checks and writes one record |
 | `scripts/diff-posture.py` | Reports drift; tracks which record was reviewed |
 | `scripts/render-posture.py` | Airlocked text of a record, for the peer reviewer |
-| `scripts/collect-admin.sh` | Optional admin-only checks; you run it with sudo |
+| `scripts/collect-admin.sh` | Optional admin-only checks; you install it root-owned and run it with sudo |
 | `skills/audit-mac/SKILL.md` | The agent skill (`harness: "both"`; rendered for both harnesses) |
 | `tests/` | `unittest` suite over invented fixtures |
 
@@ -41,13 +41,20 @@ python3 overlay/scripts/diff-posture.py
 
 Boot security policy, listening sockets of all processes, system profiles, the number of FileVault users, passwordless sudo grants and background (login) items need root. The audit never runs `sfltool dumpbtm` itself, because macOS answers an unprivileged call with an admin password dialog; check `C21` therefore always shows `needs_admin`, and the items appear under `A06`. Until you collect them they show `needs_admin`; a collection older than 7 days counts as not collected.
 
-**Read `overlay/scripts/collect-admin.sh` and `overlay/scripts/posture_lib.py` before you run this.** Both sit in a folder your account can write, so any process running as you could edit them and wait for your sudo. Do not run it on a Mac you already suspect.
+Root executes the collector and `posture_lib.py`, so neither may sit where your account can change it: a process running as you could edit them and wait for your sudo. Install both into a root-owned folder, from the workspace root:
 
 ```bash
-sudo /bin/bash overlay/scripts/collect-admin.sh
+sudo /usr/bin/install -d -o root -g wheel -m 0755 "/Library/Application Support/mac-posture"
+sudo /usr/bin/install -o root -g wheel -m 0644 overlay/scripts/collect-admin.sh overlay/scripts/posture_lib.py "/Library/Application Support/mac-posture/"
 ```
 
-It prints one line, `COLLECT OK: …`, after re-reading its own output. Run the audit once first: the collector refuses unless the records folder exists, is yours and is not writable by others.
+**Then read the two installed files, before the first run and after every re-install.** The install copies whatever is in `overlay/scripts` at that moment; what you read in the root-owned folder is what runs. Do not run it on a Mac you already suspect.
+
+```bash
+sudo /bin/bash "/Library/Application Support/mac-posture/collect-admin.sh" "$PWD/overlay/audits/mac-posture"
+```
+
+It prints one line, `COLLECT OK: …`, after re-reading its own output. Run the audit once first: the collector refuses unless the records folder you name exists, is yours and is not writable by others. It also refuses unless it, its library and their folder are root-owned and not group- or world-writable, so the copy in `overlay/scripts` does not run. After upgrading the pack, repeat the install.
 
 ## Records and privacy
 
