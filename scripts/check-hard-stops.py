@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202612041355 | STATUS: CURRENT
+# DTG: 202612090318 | STATUS: CURRENT
 from __future__ import annotations
 
 import argparse
@@ -18,7 +18,7 @@ if _DTG_SPEC and _DTG_SPEC.loader and _DTG_MOD is not None:
     _DTG_SPEC.loader.exec_module(_DTG_MOD)
 
 BASH_TOOLS = {"Bash", "run_command"}
-WRITE_TOOLS = {"Edit", "Write", "MultiEdit", "edit_file", "write_file", "replace_file_content", "write_to_file"}
+WRITE_TOOLS = {"Edit", "Write", "MultiEdit", "edit_file", "write_file", "replace_file_content", "multi_replace_file_content", "write_to_file"}
 READ_TOOLS = {"Read", "Grep", "Glob", "read_file", "view_file", "grep_search", "find_by_name", "list_dir"}
 BASH_READ_CMD_RE = re.compile(
     r"(?:^|[;|&(]\s*)(?:sudo\s+|env\s+)?(?:cat|head|tail|less|more|grep|egrep|fgrep|rg|ag|ls|find|fd|cp|mv|sed|awk|strings|sqlite3|wc|diff|cmp|xxd|od)\b"
@@ -102,10 +102,32 @@ def _path_matches(target_path: str, patterns: list[str]) -> bool:
     return False
 
 
+def is_agy_payload(payload: dict) -> bool:
+    """Antigravity sends camelCase `toolCall: {name, args}`; Claude Code sends `tool_name`/`tool_input`."""
+    return isinstance(payload.get("toolCall"), dict)
+
+
+def normalize_payload(payload: dict) -> tuple[str, dict, str, str]:
+    """Return (tool_name, tool_input, session_id, transcript_path) for either harness."""
+    if is_agy_payload(payload):
+        tc = payload["toolCall"]
+        name = str(tc.get("name") or "").split(":")[-1]
+        args = tc.get("args") or {}
+        if not isinstance(args, dict):
+            args = {}
+        if name == "call_mcp_tool":
+            name = f"mcp__{args.get('ServerName', '')}__{args.get('ToolName', '')}"
+            inner = args.get("Arguments")
+            args = inner if isinstance(inner, dict) else {}
+        return (name, args, str(payload.get("conversationId") or ""), str(payload.get("transcriptPath") or ""))
+    tool_input = payload.get("tool_input", {}) or {}
+    return (str(payload.get("tool_name", "")), tool_input if isinstance(tool_input, dict) else {},
+            str(payload.get("session_id") or ""), str(payload.get("transcript_path") or ""))
+
+
 def check_payload(payload: dict, cfg: dict) -> tuple[bool, str, str | None]:
     hs = cfg.get("hard_stops", {})
-    tool_name = str(payload.get("tool_name", ""))
-    tool_input = payload.get("tool_input", {}) or {}
+    tool_name, tool_input, session_id, transcript_path = normalize_payload(payload)
 
     if tool_name in BASH_TOOLS:
         cmd = str(tool_input.get("command") or tool_input.get("CommandLine") or "")
@@ -136,14 +158,13 @@ def check_payload(payload: dict, cfg: dict) -> tuple[bool, str, str | None]:
                 return False, f"BANNED_MCP_ARG: {tool_name} forbids {bad_arg}", None
 
     if _DTG_MOD is not None:
-        session_id = str(payload.get("session_id") or "")
         _DTG_MOD.record_date_reading(tool_name, tool_input, session_id)
         future_err = _DTG_MOD.check_future_dtg_deny(tool_name, tool_input)
         if future_err:
             return False, future_err, None
         if hs.get("trace_header_dtg", True):
             trace_err = _DTG_MOD.check_header_dtg_trace(
-                tool_name, tool_input, session_id, str(payload.get("transcript_path") or ""), payload.get("cwd")
+                tool_name, tool_input, session_id, transcript_path, payload.get("cwd")
             )
             if trace_err:
                 return False, trace_err, None
@@ -174,7 +195,19 @@ def main(argv: list[str] | None = None) -> int:
         print("HARD_STOPS_OK (non-json payload)")
         return 0
 
+    if not isinstance(payload, dict):
+        print("HARD_STOPS_OK (non-object payload)")
+        return 0
+
     ok, msg, advisory = check_payload(payload, cfg)
+    if is_agy_payload(payload):
+        # Antigravity: only a printed decision counts; exit codes and malformed output fail open.
+        # "ask" is the neutral pass (it keeps the allow-list); "allow" would auto-approve, so never emit it.
+        out = {"decision": "deny", "reason": msg} if not ok else {"decision": "ask"}
+        if ok and advisory:
+            out["reason"] = advisory
+        print(json.dumps(out))
+        return 0
     if not ok:
         print(json.dumps({"decision": "block", "reason": msg}))
         return 2
