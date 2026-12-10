@@ -1,7 +1,7 @@
-<!-- DTG: 202612091626 -->
+<!-- DTG: 202612091635 -->
 # mac-posture — reference overlay pack
 
-A zero-dependency (Python 3.9+ standard library and stock macOS tools) security audit of the Mac you are on, plus a log triage that reads the unified log for failed logins, SSH attempts and new background items. Neither changes anything or needs sudo. Each run is kept as a dated record, the next run reports what drifted, and in `2mod` mode the off-watch exec reviews the findings when something actionable changed, including the list of enabled sharing services. It changes nothing in the core skeleton.
+A zero-dependency (Python 3.9+ standard library and stock macOS tools) security audit of the Mac you are on, plus a log triage that reads the unified log for failed logins, refused sudo, SSH attempts and new background items. Neither changes anything or needs sudo. Each run is kept as a dated record, the next run reports what drifted, and in `2mod` mode the off-watch exec reviews the findings when something actionable changed, including the list of enabled sharing services. It changes nothing in the core skeleton.
 
 | File | Role |
 |---|---|
@@ -48,14 +48,14 @@ python3 overlay/scripts/triage-logs.py
 Reads the unified log with fixed predicates (no sudo, no dialog) and records, per run, in `overlay/audits/mac-posture/events/`:
 
 - **E1 failed local authentication.** Counts *attempts*, not log lines: one account's failures within 5 seconds are one attempt, and a screen-lock failure is tagged, not counted twice. Accounts are named by looking up the account table once, never from log text. Three or more attempts per hour in each of three consecutive hours, across runs, is flagged as `sustained failures` (a stale saved password and guessing look alike; the report names the account, not a cause).
+- **E2 sudo refusals.** Counts refused `sudo` attempts by user and reason (wrong password, password required, not in sudoers). **macOS logs refusals only: a successful `sudo` leaves no line in the log you can read without root (measured on 27.2.1), so `0` here never means sudo went unused.** Someone without sudo rights trying it, or three refusals by one user in a run, flag `sudo refused`; a single mistyped password does not.
 - **E3 SSH attempts**: accepted, failed and invalid-user logins by source address and user, one entry per connection (macOS writes several lines for one failed login). Accepted logins are logged at Info level, so this class reads with `--info`.
 - **E4 new launch agents and background items**: registrations macOS logged, joined to the newest audit's inventory. A first-seen item is logged at Info level with its plist path in the clear (`new item=… url=file://…`); when the audit does not list that path, it is flagged `unrecorded persistence`. Re-registrations of items macOS already knows hide the path (`<private>`); those are counted, not flagged.
 
 Each run reads from the previous run's end (the last 24 hours on the first run). **The log keeps only about a day**, so a class never reports a silent zero for time the log no longer holds: it says `coverage gap` with the dates. If a trivial read of the log comes back empty (for example a standard user), every class says `needs_admin` and not `0`.
 
-A flag (`sustained failures`, `new source` for an accepted SSH login from an unseen address, `contradiction` for SSH activity while the audit says Remote Login is off, `unrecorded persistence`) makes a peer review due, as `diff-posture.py` reports. Before a review, private source addresses are cut to their /24 (IPv4) or /64 (IPv6); public ones go in full.
+A flag (`sustained failures`, `sudo refused`, `new source` for an accepted SSH login from an unseen address, `contradiction` for SSH activity while the audit says Remote Login is off, `unrecorded persistence`) makes a peer review due, as `diff-posture.py` reports. Before a review, private source addresses are cut to their /24 (IPv4) or /64 (IPv6); public ones go in full.
 
-Not built yet: sudo use (E2).
 
 ## Admin-only checks (optional)
 

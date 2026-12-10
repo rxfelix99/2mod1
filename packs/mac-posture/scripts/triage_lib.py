@@ -28,6 +28,7 @@ DSCL = ["dscl", ".", "-list", "/Users", "GeneratedUID"]
 PRED_E1 = ('subsystem == "com.apple.opendirectoryd" AND category == "auth" '
            'AND eventMessage BEGINSWITH "Authentication failed"')
 PRED_LOCK = 'process == "loginwindow" AND eventMessage CONTAINS "INCORRECT password"'
+PRED_E2 = 'process == "sudo"'
 PRED_E3 = 'process BEGINSWITH "sshd"'
 PRED_E4 = 'subsystem == "com.apple.backgroundtaskmanagement"'
 PRED_CONTROL = 'process == "launchd"'
@@ -44,10 +45,12 @@ KEY_LIMIT = 50
 EXCERPTS = 5
 VALUE = lib.VALUE_CAP
 RAW_USER_CAP = 2000
-CLASSES = (("E1", "failed local authentication"), ("E3", "SSH attempts"),
+CLASSES = (("E1", "failed local authentication"), ("E2", "sudo refusals"), ("E3", "SSH attempts"),
            ("E4", "new launch agents and background items"))
 COVERAGE = ("full", "gap", "needs_admin", "error")
-FLAGS = ("contradiction", "new source", "unrecorded persistence", "sustained failures")
+FLAGS = ("contradiction", "new source", "unrecorded persistence", "sudo refused",
+         "sustained failures")
+SUDO_REFUSALS = 3  # refusals by one user in one run (password mistakes) before a review is due
 
 UID_IN_PARENS = re.compile(r"\(([0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-"
                            r"[0-9A-Fa-f]{12})\)")
@@ -189,6 +192,26 @@ def parse_ssh(message: str) -> dict:
     last = ends[-1]
     user = re.sub(r"(?:^|\s)from$", "", rest[:last.start()].rstrip())
     return {"kind": kind, "user": user, "source": source_of(last.group(1))}
+
+
+SUDO_LINE = re.compile(r"^\s*(\S+) : (.*?) ; PWD=", re.DOTALL)
+SUDO_REASONS = (("incorrect password", re.compile(r"\d+ incorrect password attempts?")),
+                ("password required", re.compile(r"a password is required")),
+                ("not in sudoers", re.compile(r"user NOT in sudoers")),
+                ("not allowed", re.compile(r"command not allowed")))
+
+
+def parse_sudo(message: str) -> dict:
+    """sudo's own line: `<user> : <reason> ; PWD=<dir> ; USER=root ; COMMAND=<cmd>`. macOS 27.2.1 logs
+    refusals only (S5.3 V1). The user and reason come before the first ` ; PWD=`; the command (any
+    local user's text) is never parsed, so it cannot change either."""
+    m = SUDO_LINE.match(message)
+    if not m or " ; COMMAND=" not in message:
+        return {"kind": "other"}
+    for reason, pattern in SUDO_REASONS:
+        if pattern.fullmatch(m.group(2).strip()):
+            return {"kind": "refused", "user": m.group(1), "reason": reason}
+    return {"kind": "other"}
 
 
 def source_of(token: str) -> str:
@@ -371,6 +394,30 @@ def connections(raw):
     return merged
 
 
+def triage_e2(ctx, start, end, cover):
+    out = shell(*cover)
+    rc, events = read_events(ctx, PRED_E2, start, end)
+    if rc != 0:
+        return shell("error")
+    keys, counted = Keys(), []
+    for when, message in events:
+        parsed = parse_sudo(message)
+        if parsed["kind"] != "refused":
+            continue
+        counted.append(when)
+        keys.add((lib.clean(parsed["user"], 60, ctx.home), parsed["reason"]), when, message)
+
+    def build(key, row):
+        user, reason = key
+        head, tail = excerpts(row, ctx.home)
+        return {"key": f"{user} {reason}", "user": user, "reason": reason, "count": row["count"],
+                "first": iso(row["first"]), "last": iso(row["last"]),
+                "first_excerpts": head, "last_excerpts": tail}
+
+    by_key, overflow = keys.bounded(build)
+    return finish_class(out, len(counted), counted, by_key, overflow)
+
+
 def triage_e3(ctx, start, end, cover):
     out = shell(*cover)
     rc, raw = read_events(ctx, PRED_E3, start, end, info=True, pids=True)
@@ -535,6 +582,17 @@ def make_flags(ctx, classes, hourly, earlier, audit, audit_old):
                               f"{lib.clean(name, 60)}: {D7_PER_HOUR}+ attempts per hour in each of "
                               f"{D7_HOURS} consecutive hours; likely a stale stored password or "
                               "guessing"))
+    per_user = {}
+    for entry in classes["E2"].get("by_key", []):
+        per_user[entry.get("user")] = per_user.get(entry.get("user"), 0) + (entry.get("count") or 0)
+        if entry.get("reason") in ("not in sudoers", "not allowed"):
+            flags.append(flag("sudo refused", "E2", f"{lib.clean(entry.get('user'), 60)}: "
+                              f"{entry.get('reason')} ({entry.get('count')}); someone without sudo "
+                              "rights tried to use it"))
+    for user, n in per_user.items():
+        if n >= SUDO_REFUSALS:
+            flags.append(flag("sudo refused", "E2", f"{lib.clean(user, 60)}: {n} refused sudo "
+                              "attempts in this run; a stale password and guessing look alike"))
     e3 = classes["E3"]
     seen = {s for _, doc in earlier for s in doc.get("classes", {}).get("E3", {}).get("sources", [])}
     for source in e3.get("accepted_sources", []):
@@ -593,7 +651,8 @@ def run_triage(ctx, events_dir: Path, audits_dir: Path) -> dict:
     else:
         cover = ("full", None)
     e1, hourly = triage_e1(ctx, start, end, cover)
-    classes = {"E1": e1, "E3": triage_e3(ctx, start, end, cover),
+    classes = {"E1": e1, "E2": triage_e2(ctx, start, end, cover),
+               "E3": triage_e3(ctx, start, end, cover),
                "E4": triage_e4(ctx, start, end, cover)}
     path, audit, audit_old = newest_audit(audits_dir)
     record["baseline"] = path.name if path else None
@@ -654,11 +713,17 @@ def render_lines(record: dict, reduce: bool = False) -> list:
         lines.append(f"{cid} {label} [{state}]: {count}")
         if cls.get("gap"):
             lines.append(bar(cls["gap"]))
+        if cid == "E2" and state in ("full", "gap"):
+            lines.append(bar("refusals only: successful sudo is not logged by macOS 27.2.1 "
+                             "(measured), so a count of 0 does not mean sudo was unused"))
         for entry in cls.get("by_key", []):
             if cid == "E1":
                 lines.append(bar(f"{entry.get('key')}: {num(entry.get('count'))} attempts, "
                                  f"{num(entry.get('screen_lock'))} on screen lock, "
                                  f"last {entry.get('last')}"))
+            elif cid == "E2":
+                lines.append(bar(f"{entry.get('user')} {entry.get('reason')}: "
+                                 f"{num(entry.get('count'))}, last {entry.get('last')}"))
             elif cid == "E3":
                 lines.append(bar(f"{addr(str(entry.get('source')))} as {entry.get('user')}: "
                                  f"accepted {num(entry.get('accepted'))}, failed "
