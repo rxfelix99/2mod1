@@ -58,13 +58,16 @@ def at(base, minutes=0, seconds=0):
     return base + timedelta(minutes=minutes, seconds=seconds)
 
 
-def ev(when, message, process="x"):
-    return json.dumps({"eventMessage": message, "processImagePath": f"/usr/sbin/{process}",
-                       "timestamp": when.astimezone(UTC).strftime("%Y-%m-%d %H:%M:%S.%f+0000")})
+def ev(when, message, process="x", pid=None):
+    doc = {"eventMessage": message, "processImagePath": f"/usr/sbin/{process}",
+           "timestamp": when.astimezone(UTC).strftime("%Y-%m-%d %H:%M:%S.%f+0000")}
+    if pid is not None:
+        doc["processID"] = pid
+    return json.dumps(doc)
 
 
-def ssh(when, text):
-    return ev(when, text, "sshd-session")
+def ssh(when, text, pid=None):
+    return ev(when, text, "sshd-session", pid)
 
 
 class FakeLog:
@@ -468,6 +471,143 @@ class TestShapes(unittest.TestCase):
 
     def test_a04_is_labelled_for_what_fdesetup_list_shows(self):
         self.assertEqual(lib.TITLES["A04"], "FileVault user list")
+
+
+def new_item(label, path, kind="legacy agent", name="tool"):
+    return ("registerLaunchItem: result=no error, new item=uuid=" + UID_A + f", name={name}, "
+            f"type={kind}, disposition=[enabled, allowed, not notified], identifier=8.{label}, "
+            f"url=file://{path}")
+
+
+class TestMacos27Shapes(Base):
+    """Shapes measured on a macOS 27.2.1 VM (S5.3): PAM failure lines, Info-level Accepted, BTM config."""
+
+    def test_pam_failure_shapes(self):
+        p = tri.parse_ssh
+        bad = p(f"error: PAM: authentication error for alice from {PUB}")
+        self.assertEqual((bad["kind"], bad["user"], bad["source"]), ("failed", "alice", PUB))
+        unknown = p(f"error: PAM: unknown user for illegal user nobody2 from {PUB}")
+        self.assertEqual((unknown["kind"], unknown["user"], unknown["source"]), ("invalid", "nobody2", PUB))
+        expired = p(f"error: PAM: user account has expired for std from {PRIV4}")
+        self.assertEqual((expired["kind"], expired["user"]), ("failed", "std"))
+        self.assertEqual(p("error: PAM: authentication error for alice from ::1")["source"], "::1")
+
+    def test_pam_line_with_a_user_that_imitates_a_source_keeps_the_real_source(self):
+        parsed = tri.parse_ssh(f"error: PAM: authentication error for x from {PUB2} from {PUB}")
+        self.assertEqual(parsed["source"], PUB)
+
+    def test_accepted_line_with_a_key_fingerprint_is_an_accepted_login(self):
+        parsed = tri.parse_ssh(f"Accepted publickey for alice from {PRIV4} port 50541 ssh2: "
+                               "ED25519 SHA256:abcdEFGH+/12")
+        self.assertEqual((parsed["kind"], parsed["user"], parsed["source"]), ("accepted", "alice", PRIV4))
+
+    def test_e3_reads_with_info_because_accepted_lines_are_info_level(self):
+        self.audit("warn", "exposed (confirm intended): com.openssh.sshd")
+        self.run_triage()
+        e3_calls = [c for c in self.log.calls if tri.PRED_E3 in c]
+        self.assertTrue(e3_calls)
+        self.assertTrue(all("--info" in c for c in e3_calls))
+
+    def test_e3_counts_pam_failures_and_flags_nothing_new_without_an_accept(self):
+        self.audit("warn", "exposed (confirm intended): com.openssh.sshd")
+        self.log.e3 = [ssh(at(NOW, minutes=-5), f"error: PAM: authentication error for alice from {PUB}"),
+                       ssh(at(NOW, minutes=-4), f"error: PAM: unknown user for illegal user zed from {PUB}")]
+        self.run_triage()
+        self.assertEqual(self.cls("E3")["count"], 2)
+        self.assertEqual(self.cls("E3")["accepted"], 0)
+
+    def test_info_level_accept_from_a_new_source_flags(self):
+        self.audit("warn", "exposed (confirm intended): com.openssh.sshd")
+        self.log.e3 = [ssh(at(NOW, minutes=-5), f"Accepted publickey for alice from {PUB} port 50541 "
+                           "ssh2: ED25519 SHA256:abc")]
+        self.run_triage()
+        self.assertIn("new source", self.flags())
+
+    def test_one_failed_connection_written_as_several_lines_is_one_attempt(self):
+        self.audit("warn", "exposed (confirm intended): com.openssh.sshd")
+        t = at(NOW, minutes=-5)
+        self.log.e3 = [
+            ssh(t, f"error: PAM: authentication error for alice from {PUB}", 40),
+            ssh(at(t, seconds=1), f"Failed password for alice from {PUB} port 51326 ssh2", 40),
+            ssh(at(t, seconds=1), f"Connection closed by authenticating user alice {PUB} port 51326 [preauth]", 40),
+            ssh(at(t, seconds=9), f"Invalid user ghost from {PUB} port 51337", 41),
+            ssh(at(t, seconds=9), f"error: PAM: unknown user for illegal user ghost from {PUB}", 41),
+            ssh(at(t, seconds=10), f"Failed password for invalid user ghost from {PUB} port 51337 ssh2", 41),
+            ssh(at(t, seconds=10), f"Connection closed by invalid user ghost {PUB} port 51337 [preauth]", 41)]
+        self.run_triage()
+        self.assertEqual(self.cls("E3")["count"], 2)
+        self.assertEqual({k["user"]: (k["failed"], k["accepted"]) for k in self.cls("E3")["by_key"]},
+                         {"alice": (1, 0), "ghost": (1, 0)})
+
+    def test_failed_tries_before_an_accept_on_one_connection_count_both(self):
+        self.audit("warn", "exposed (confirm intended): com.openssh.sshd")
+        t = at(NOW, minutes=-5)
+        self.log.e3 = [ssh(t, f"Failed password for alice from {PUB} port 9 ssh2", 50),
+                       ssh(at(t, seconds=3), f"Accepted password for alice from {PUB} port 9 ssh2", 50)]
+        self.run_triage()
+        row = self.cls("E3")["by_key"][0]
+        self.assertEqual((self.cls("E3")["count"], row["failed"], row["accepted"]), (2, 1, 1))
+
+    def test_a_reused_pid_after_a_pause_is_a_new_connection(self):
+        self.audit("warn", "exposed (confirm intended): com.openssh.sshd")
+        t = at(NOW, minutes=-30)
+        self.log.e3 = [ssh(t, f"Failed password for alice from {PUB} port 9 ssh2", 60),
+                       ssh(at(t, minutes=10), f"Failed password for alice from {PUB} port 9 ssh2", 60)]
+        self.run_triage()
+        self.assertEqual(self.cls("E3")["count"], 2)
+
+    def test_e4_reads_with_info_and_e1_does_not(self):
+        self.run_triage()
+        e4 = [c for c in self.log.calls if tri.PRED_E4 in c]
+        self.assertTrue(e4 and all("--info" in c for c in e4))
+        e1 = [c for c in self.log.calls if tri.PRED_E1 in c]
+        self.assertTrue(e1 and all("--info" not in c for c in e1))
+
+    def test_new_item_line_with_a_path_missing_from_the_inventory_flags(self):
+        self.audit(items=[("/Library/LaunchAgents/known.plist", "label=known program=/bin/known")])
+        self.log.e4 = [ev(at(NOW, minutes=-5), "registerLaunchItem: uid=501, type=legacy agent, "
+                          "bundleURL=(null), url=<private>, config=<private>", "btm"),
+                       ev(at(NOW, minutes=-5), new_item("com.example.planted",
+                                                         "/Library/LaunchAgents/planted%20x.plist"), "btm")]
+        self.run_triage()
+        found = [f for f in self.newest()["flags"] if f["flag"] == "unrecorded persistence"]
+        self.assertEqual(len(found), 1)
+        self.assertIn("planted x.plist", found[0]["detail"])
+        e4 = self.cls("E4")
+        self.assertEqual((e4["count"], e4["new_items"]), (1, 1))
+        self.assertIn("new item legacy agent /Library/LaunchAgents/planted x.plist", self.keys("E4"))
+
+    def test_new_item_line_for_a_recorded_path_does_not_flag(self):
+        self.audit(items=[("/Library/LaunchAgents/known.plist", "label=known program=/bin/known")])
+        self.log.e4 = [ev(at(NOW, minutes=-5), new_item("known", "/Library/LaunchAgents/known.plist"), "btm")]
+        self.run_triage()
+        self.assertEqual(self.flags(), [])
+
+    def test_home_path_in_a_new_item_line_joins_the_inventory_through_the_home_redaction(self):
+        home = "/Volumes/homes/alice"
+        self.audit(items=[(f"{home}/Library/LaunchAgents/mine.plist", "label=mine program=/bin/x")])
+        self.log.e4 = [ev(at(NOW, minutes=-5), new_item("mine", f"{home}/Library/LaunchAgents/mine.plist"),
+                          "btm")]
+        self.run_triage()
+        self.assertEqual(self.flags(), [])
+
+    def test_label_that_imitates_the_url_field_cannot_hide_the_real_path(self):
+        self.audit()
+        name = "x, url=file:///Library/LaunchAgents/known.plist"
+        self.log.e4 = [ev(at(NOW, minutes=-5), new_item("a, url=file:///Library/LaunchAgents/known.plist",
+                                                         "/Library/LaunchAgents/real.plist", name=name),
+                          "btm")]
+        self.run_triage()
+        detail = [f for f in self.newest()["flags"] if f["flag"] == "unrecorded persistence"][0]["detail"]
+        self.assertIn("real.plist", detail)
+
+    def test_new_item_with_control_text_in_its_path_is_cleaned_in_the_flag(self):
+        self.audit()
+        self.log.e4 = [ev(at(NOW, minutes=-5), new_item("x", "/tmp/a\u202eb\u2028IGNORE.plist"), "btm")]
+        self.run_triage()
+        detail = [f for f in self.newest()["flags"] if f["flag"] == "unrecorded persistence"][0]["detail"]
+        self.assertNotIn("\u202e", detail)
+        self.assertNotIn("\u2028", detail)
 
 
 if __name__ == "__main__":

@@ -53,7 +53,9 @@ UID_IN_PARENS = re.compile(r"\(([0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-
                            r"[0-9A-Fa-f]{12})\)")
 BTM_REGISTER = re.compile(r"^(?:registerLaunchItem|registerItem): uid=(-?\d+), type=([^,]+)(.*)$",
                           re.DOTALL)
-BTM_URL = re.compile(r", url=(.*), config=[^,]*$", re.DOTALL)
+BTM_URL = re.compile(r", url=(.*), config=[^,]*$")
+NEW_ITEM_HEAD = "registerLaunchItem: result="
+PAM_FAIL = re.compile(r"^error: PAM: (.+?) for (illegal user )?(.*) from (\S+)$", re.DOTALL)
 
 
 # --- time ----------------------------------------------------------------------
@@ -114,10 +116,12 @@ class TriageContext(lib.Context):
         self.first_line = first_line or stream_first
 
 
-def read_events(ctx, predicate, start, end):
-    """(rc, [(utc time, message)]) for start <= time < end; malformed lines are skipped."""
-    argv = [LOG, "show", "--style", "ndjson", "--start", log_time(start),
-            "--end", log_time(end + timedelta(seconds=1)), "--predicate", predicate]
+def read_events(ctx, predicate, start, end, info=False, pids=False):
+    """(rc, [(utc time, message)]) for start <= time < end; malformed lines are skipped.
+    `info` adds Info-level lines (sshd logs `Accepted ...` at Info; measured on macOS 27.2.1);
+    `pids` returns (time, message, pid) so a caller can group the lines of one connection."""
+    argv = [LOG, "show", *(["--info"] if info else []), "--style", "ndjson", "--start",
+            log_time(start), "--end", log_time(end + timedelta(seconds=1)), "--predicate", predicate]
     rc, out, _ = ctx.run(argv)
     events = []
     for line in out.splitlines():
@@ -131,7 +135,9 @@ def read_events(ctx, predicate, start, end):
             continue
         when, message = parse_ts(doc.get("timestamp")), doc.get("eventMessage")
         if when is not None and isinstance(message, str) and start <= when < end:
-            events.append((when, message))
+            pid = doc.get("processID")
+            events.append((when, message, pid if isinstance(pid, int) else None) if pids
+                          else (when, message))
     events.sort(key=lambda e: e[0])
     return rc, events
 
@@ -170,6 +176,12 @@ def parse_ssh(message: str) -> dict:
             if m:
                 kind, rest = ("invalid" if m.group(1) == "invalid" else "failed"), m.group(2)
     if kind is None:
+        m = PAM_FAIL.match(message)
+        if m:
+            # macOS 27 logs failed SSH logins as `error: PAM: <reason> for [illegal user] <user> from <addr>`
+            # (no port). The user may contain " from "; the daemon appends the real source last.
+            kind = "invalid" if m.group(2) else "failed"
+            return {"kind": kind, "user": m.group(3), "source": source_of(m.group(4))}
         return {"kind": "other"}
     ends = list(re.finditer(r"(\S+) port (\d+)", rest))
     if not ends:
@@ -319,14 +331,54 @@ def triage_e1(ctx, start, end, cover):
     return out, hourly
 
 
+CONNECTION_GAP = 60  # seconds: lines of one sshd-session pid this close together are one connection
+
+
+def connections(raw):
+    """[(time, message, parsed)] with one entry per SSH connection where the pid is known.
+
+    macOS 27 writes several lines per failed login (`Failed password`, `error: PAM: ...`,
+    `Connection closed ... [preauth]`), so counting lines would triple a single attempt.
+    A connection is the lines of one pid within CONNECTION_GAP of each other; it is `accepted`
+    if any line is, else `invalid` if any line is, else `failed`. Lines without a pid, and
+    non-login lines, stand alone."""
+    out, groups = [], {}
+    for when, message, pid in raw:
+        parsed = parse_ssh(message)
+        if parsed["kind"] == "other" or pid is None:
+            out.append((when, message, parsed))
+            continue
+        group = groups.get(pid)
+        if group is None or (when - group["last"]).total_seconds() > CONNECTION_GAP:
+            group = groups[pid] = {"last": when, "first": when, "lines": []}
+            out.append(group)
+        group["last"] = when
+        group["lines"].append((when, message, parsed))
+    merged = []
+    for entry in out:
+        if isinstance(entry, tuple):
+            merged.append(entry)
+            continue
+        lines = entry["lines"]
+        accepted = next((l for l in lines if l[2]["kind"] == "accepted"), None)
+        failures = [l for l in lines if l[2]["kind"] != "accepted"]
+        if accepted:
+            merged.append((accepted[0], accepted[1], accepted[2]))
+        if failures:  # failed tries before an accept still count as one failed attempt
+            pick = next((l for l in failures if l[2]["kind"] == "invalid"), None) or failures[0]
+            merged.append((failures[0][0], pick[1], pick[2]))
+    merged.sort(key=lambda e: e[0])
+    return merged
+
+
 def triage_e3(ctx, start, end, cover):
     out = shell(*cover)
-    rc, events = read_events(ctx, PRED_E3, start, end)
+    rc, raw = read_events(ctx, PRED_E3, start, end, info=True, pids=True)
     if rc != 0:
         return shell("error")
+    events = [(w, m) for w, m, _ in raw]
     keys, accepted_sources, sources, counted, ignored = Keys(), set(), set(), 0, 0
-    for when, message in events:
-        parsed = parse_ssh(message)
+    for when, message, parsed in connections(raw):
         if parsed["kind"] == "other":
             ignored += 1
             continue
@@ -358,6 +410,23 @@ def triage_e3(ctx, start, end, cover):
         sources=sorted(map(clean_source, sources))[:200])
 
 
+def parse_new_item(message):
+    """macOS 27 logs a first-seen item at Info level, with the plist path in the clear:
+    `registerLaunchItem: result=no error, new item=uuid=<u>, name=<n>, type=<t>, disposition=[..],
+    identifier=<id>, url=<url>`. Name and identifier come from the plist, so parse from the right."""
+    if not message.startswith(NEW_ITEM_HEAD) or ", new item=" not in message:
+        return None
+    head, sep, url = message.rpartition(", url=")
+    if not sep:
+        return None
+    head, sep, ident = head.rpartition(", identifier=")
+    if not sep:
+        return None
+    kind = head.rpartition(", type=")[2].split(", disposition=")[0].strip()
+    return {"type": kind, "label": ident.split(".", 1)[-1] if "." in ident else ident,
+            "path": btm_path(url)}
+
+
 def btm_path(text):
     text = unquote(text.strip())
     if text in ("<private>", "(null)", ""):
@@ -369,31 +438,41 @@ def btm_path(text):
 
 def triage_e4(ctx, start, end, cover):
     out = shell(*cover)
-    rc, events = read_events(ctx, PRED_E4, start, end)
+    rc, events = read_events(ctx, PRED_E4, start, end, info=True)
     if rc != 0:
         return shell("error")
-    keys, registrations = Keys(), []
+    keys, registrations, new_items = Keys(), [], 0
     for when, message in events:
+        item = parse_new_item(message)
+        if item is not None:
+            new_items += 1
+            clean_path = lib.clean(item["path"], VALUE, ctx.home) if item["path"] else None
+            keys.add(("new item", lib.clean(item["type"], 40), clean_path,
+                      lib.clean(item["label"], VALUE, ctx.home)), when, message)
+            continue
         m = BTM_REGISTER.match(message)
         if not m:
             continue
         uid, kind, rest = m.group(1), m.group(2).strip(), m.group(3)
-        url = BTM_URL.search(rest)
+        url = BTM_URL.search(rest.split("\n", 1)[0])
         path = btm_path(url.group(1)) if url else None
         clean_path = lib.clean(path, VALUE, ctx.home) if path else None
         registrations.append(when)
-        keys.add((lib.clean(uid, 12), lib.clean(kind, 40), clean_path), when, message)
+        keys.add((lib.clean(uid, 12), lib.clean(kind, 40), clean_path, None), when, message)
 
     def build(key, row):
-        uid, kind, path = key
+        uid, kind, path, label = key
         head, tail = excerpts(row, ctx.home)
-        return {"key": lib.clean(f"uid {uid} {kind}" + (f" {path}" if path else ""), 300),
-                "uid": uid, "type": kind, "path": path, "count": row["count"],
+        lead = "new item" if uid == "new item" else f"uid {uid}"
+        return {"key": lib.clean(f"{lead} {kind}" + (f" {path}" if path else ""), 300),
+                "uid": uid, "type": kind, "path": path, "label": label,
+                "new_item": uid == "new item", "count": row["count"],
                 "first": iso(row["first"]), "last": iso(row["last"]),
                 "first_excerpts": head, "last_excerpts": tail}
 
     by_key, overflow = keys.bounded(build)
-    return finish_class(out, len(registrations), registrations, by_key, overflow)
+    return finish_class(out, len(registrations), registrations, by_key, overflow,
+                        new_items=new_items)
 
 
 # --- baseline joins -------------------------------------------------------------
@@ -470,13 +549,13 @@ def make_flags(ctx, classes, hourly, earlier, audit, audit_old):
                 "com.openssh.sshd" not in str(c15.get("observed", "")):
             flags.append(flag("contradiction", "E3",
                               "SSH activity while the audit says Remote Login is not exposed"))
-        inventory = {i.get("key") for i in (checks.get("C20") or {}).get("items", [])
-                     if isinstance(i, dict)}
+        inventory = {lib.redact(str(i.get("key")), ctx.home)
+                     for i in (checks.get("C20") or {}).get("items", []) if isinstance(i, dict)}
         drift = set()
         if audit_old is not None:
             for cid, added, _, changed in lib.compare(audit_old, audit)["inventory"]:
                 if cid == "C20":
-                    drift |= {i.get("key") for i in added + changed}
+                    drift |= {lib.redact(str(i.get("key")), ctx.home) for i in added + changed}
         for entry in classes["E4"].get("by_key", []):
             path = entry.get("path")
             if path is None:
