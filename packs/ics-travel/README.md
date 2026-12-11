@@ -1,4 +1,4 @@
-<!-- DTG: 202612030917 -->
+<!-- DTG: 202612111154 -->
 # ics-travel — reference overlay pack
 
 A zero-dependency (Python 3.9+ standard library) itinerary pack: a fetcher turns a private `.ics` calendar feed into a local, read-only JSON cache, and a query skill answers travel questions from that cache alone. It is the first reference overlay pack for 2mod1 and changes nothing in the core skeleton.
@@ -9,7 +9,7 @@ A zero-dependency (Python 3.9+ standard library) itinerary pack: a fetcher turns
 | `scripts/fetch-ics.py` | Fetches the feed (or reads `--file`) and writes the cache atomically |
 | `scripts/query-ics.py` | Answers from the cache only; refuses a stale cache |
 | `skills/query-travel/SKILL.md` | The agent skill (`harness: "both"`; rendered for both harnesses) |
-| `tests/` | `pytest` suite over a synthetic fixture |
+| `tests/` | `unittest` suite over a synthetic fixture |
 
 ## Install
 
@@ -59,5 +59,5 @@ The feed is untrusted input. The parser strips control and bidi characters, caps
 ## Test
 
 ```bash
-python3 -m pytest packs/ics-travel
+python3 -m unittest discover -s packs/ics-travel/tests
 ```
