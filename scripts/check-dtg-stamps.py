@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202612041355 | STATUS: CURRENT
+# DTG: 202612111343 | STATUS: CURRENT
 from __future__ import annotations
 
 import argparse
@@ -8,7 +8,7 @@ import os
 import re
 import sys
 import tempfile
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -16,8 +16,11 @@ from lib.config import load_config  # noqa: E402
 from lib.dtg import now_dtg, validate_dtg_file  # noqa: E402
 
 COMPACT_STAMP_RE = re.compile(r"(?<!\d)(20\d{2})(\d{2})(\d{2})(\d{2})(\d{2})(?!\d)")
+# A trailing UTC offset (`+05:30`, `-0800`, `+02`) is read and the stamp converted to local time before any
+# comparison with the local clock; ignoring it made a correct UTC-offset stamp look hours in the future.
 ISO_STAMP_RE = re.compile(
-    r"(?<!\d)(20\d{2})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::\d{2}(?:\.\d+)?)?(?:[+-]\d{2}:?\d{2})?(?!\d|:|\.\d|Z)"
+    r"(?<!\d)(20\d{2})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::\d{2}(?:\.\d+)?)?(?!\d|:|\.\d|Z)"
+    r"(?:(?P<sign>[+-])(?P<oh>\d{2})(?::?(?P<om>[0-5]\d))?(?!\d|:\d))?"
 )
 DATE_CMD_RE = re.compile(r"\bdate\b[^;\n|&]*\+%Y")
 HEADER_DTG_MODIFIED_RE = re.compile(r"(?m)^\s*modified\s*:\s*['\"]?(?:20\d{10}|20\d{2}-\d{2}-\d{2}[T ]\d{2}:\d{2})")
@@ -86,12 +89,31 @@ def extract_stamps(text: str) -> list[tuple[str, datetime]]:
     for rx in (COMPACT_STAMP_RE, ISO_STAMP_RE):
         for m in rx.finditer(text):
             try:
-                y, mo, d, h, mi = (int(g) for g in m.groups())
+                y, mo, d, h, mi = (int(g) for g in m.groups()[:5])
                 dt = datetime(y, mo, d, h, mi)
             except ValueError:
                 continue
-            out.append((m.group(0), dt))
+            out.append(_to_local(m, dt))
     return out
+
+
+def _to_local(m: re.Match, dt: datetime) -> tuple[str, datetime]:
+    """Return (token, local naive time). An ISO stamp with a UTC offset is converted to the local zone.
+
+    `10:00-11:00` after a space with no seconds is a time range, not an offset, and an offset outside
+    -12:00..+14:00 is not a real zone: both keep the stamp as written, without the suffix.
+    """
+    tok = m.group(0)
+    sign = m.groupdict().get("sign")
+    if not sign:
+        return tok, dt
+    off = timedelta(hours=int(m.group("oh")), minutes=int(m.group("om") or 0))
+    if sign == "-":
+        off = -off
+    time_range = sign == "-" and tok[10] == " " and tok[16] != ":"
+    if time_range or not timedelta(hours=-12) <= off <= timedelta(hours=14):
+        return tok[: m.start("sign") - m.start()], dt
+    return tok, dt.replace(tzinfo=timezone(off)).astimezone().replace(tzinfo=None)
 
 
 def check_future_dtg_deny(tool_name: str, tool_input: dict, now: datetime | None = None) -> str | None:
