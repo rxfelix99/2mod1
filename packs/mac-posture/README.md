@@ -1,4 +1,4 @@
-<!-- DTG: 202612091635 -->
+<!-- DTG: 202612101808 -->
 # mac-posture — reference overlay pack
 
 A zero-dependency (Python 3.9+ standard library and stock macOS tools) security audit of the Mac you are on, plus a log triage that reads the unified log for failed logins, refused sudo, SSH attempts and new background items. Neither changes anything or needs sudo. Each run is kept as a dated record, the next run reports what drifted, and in `2mod` mode the off-watch exec reviews the findings when something actionable changed, including the list of enabled sharing services. It changes nothing in the core skeleton.
@@ -11,6 +11,8 @@ A zero-dependency (Python 3.9+ standard library and stock macOS tools) security 
 | `scripts/render-posture.py` | Airlocked text of a record, for the peer reviewer |
 | `scripts/triage-logs.py` | Reads the unified log since the last run and writes one events record |
 | `scripts/triage_lib.py` | Log predicates, parsers, bounds, baseline joins, rendering |
+| `scripts/notify-posture.py` | Optional: one Messages text when a review is due or a triage flag is unreviewed |
+| `scripts/notify_lib.py` | Notifier config checks, fixed-vocabulary text, sender |
 | `scripts/collect-admin.sh` | Optional admin-only checks; you install it root-owned and run it with sudo |
 | `skills/audit-mac/SKILL.md` | The agent skill (`harness: "both"`; rendered for both harnesses) |
 | `tests/` | `unittest` suite over invented fixtures |
@@ -56,6 +58,29 @@ Each run reads from the previous run's end (the last 24 hours on the first run).
 
 A flag (`sustained failures`, `sudo refused`, `new source` for an accepted SSH login from an unseen address, `contradiction` for SSH activity while the audit says Remote Login is off, `unrecorded persistence`) makes a peer review due, as `diff-posture.py` reports. Before a review, private source addresses are cut to their /24 (IPv4) or /64 (IPv6); public ones go in full.
 
+## Notification (optional, off by default)
+
+The pack never contacts you unless you switch this on. When enabled, `notify-posture.py` sends one iMessage text when a peer review is due or the newest triage record carries a flag nobody has reviewed. It reads the same records as `diff-posture.py`; it changes no setting.
+
+Switch it on, from the workspace root (use an iMessage-enabled phone number or email, your own or one you control):
+
+```bash
+mkdir -p overlay/notify && chmod 700 overlay/notify
+printf '{"enabled": true, "recipient": "+15551234567"}\n' > overlay/notify/mac-posture.json
+chmod 600 overlay/notify/mac-posture.json
+python3 overlay/scripts/notify-posture.py --test
+```
+
+`--test` sends a fixed test text. **The first send makes macOS ask whether this app may control Messages (Automation consent).** Answer it, then confirm the text arrived. If you refused it, switch Messages on again under System Settings > Privacy & Security > Automation, for the app that ran the script. The Mac must be signed in to iMessage; the pack does not sign in for you.
+
+Run `python3 overlay/scripts/notify-posture.py` after an audit or a triage (the audit skill does it), or from your own scheduler. `--dry-run` prints the text and sends nothing.
+
+- The recipient lives only in `overlay/notify/mac-posture.json`. The script refuses a config that is a link, is owned by another user or is readable by others, and a recipient that is not a plain phone number or email address.
+- The text is fixed wording plus counts of flag kinds, such as `mac-posture: peer review due (a check changed status); log flags: sudo refused x1.` It never carries an account name, source address, path or any other value read from a record or the log, so a hostile log line cannot reach your phone.
+- Each condition is sent once: `overlay/notify/mac-posture.state.json` keeps a fingerprint (record names and counts), not the text. A later audit or triage record that is again due or flagged sends again.
+- If the send fails, nothing is marked as sent and the next run retries. Exit code 3, with the reason on `| ` lines.
+- Messages sends your text through Apple's service; the text names no private detail. `overlay/` may be a git repository of your own: do not push `overlay/notify/` to a shared remote.
+
 
 ## Admin-only checks (optional)
 
@@ -100,6 +125,7 @@ Command output is untrusted input: any process can choose its own name, and a la
 - Listening sockets without sudo cover your own processes only.
 - Output wording differs between macOS releases; an unfamiliar answer shows as `unreadable`, and an unfamiliar log line is ignored (E3 counts them as `ignored`).
 - Log triage sees what the unified log still holds (about a day) and what an unprivileged user may read. A burst of failures that straddles two runs can count as two attempts.
+- The notifier was written against Messages' AppleScript interface and tested with a recorder, not a live Apple account; `--test` is how you check it on your Mac.
 - E3 and E4 parse OpenSSH's and macOS's current wording; macOS may change it.
 
 ## Related tools
