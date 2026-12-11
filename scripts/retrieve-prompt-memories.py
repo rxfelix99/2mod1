@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202611221738 | STATUS: CURRENT
+# DTG: 202612111343 | STATUS: CURRENT
 from __future__ import annotations
 
 import argparse
@@ -15,6 +15,9 @@ from lib.config import load_config, resolve_path  # noqa: E402
 POINTER_RE = re.compile(
     r"^\s*-\s*[🆕🛑⚠️\s]*\*{0,2}\s*(?:\[([^\]]+)\]\(([^)]+\.md)\)|\[\[([^\]]+)\]\])\*{0,2}(?:\s*(?:—|–|-|:)\s*(.*))?$"
 )
+# A record whose description, index label or index hook OPENS with "SUPERSEDED" is dead and never served.
+# Only the opening counts: "superseded in part" or a mid-text mention leaves the record live.
+SUPERSEDED_RE = re.compile(r"^[\W_]*SUPERSEDED\b")
 IDENTIFIER_RE = re.compile(
     r"`([^`]+)`|"
     r"(#\w+)|"
@@ -69,6 +72,11 @@ def _get_description(mem_dir: Path, record_name: str) -> str:
     return ""
 
 
+def is_superseded(label: str, hook: str, desc: str) -> bool:
+    """True when the label, hook or description opens with SUPERSEDED."""
+    return any(SUPERSEDED_RE.match(t or "") for t in (label, hook, desc))
+
+
 def parse_index_records(mem_dir: Path) -> list[dict]:
     records: list[dict] = []
     if not mem_dir.is_dir():
@@ -89,6 +97,8 @@ def parse_index_records(mem_dir: Path) -> list[dict]:
             label = m.group(1) or name
             hook = (m.group(4) or "").strip()
             desc = _get_description(mem_dir, name)
+            if is_superseded(label, hook, desc):
+                continue
             records.append({
                 "name": name,
                 "label": label,
