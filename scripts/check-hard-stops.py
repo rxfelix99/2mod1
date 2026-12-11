@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202612090318 | STATUS: CURRENT
+# DTG: 202612111344 | STATUS: CURRENT
 from __future__ import annotations
 
 import argparse
@@ -10,7 +10,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from lib.config import load_config  # noqa: E402
+from lib.config import load_config, resolve_path  # noqa: E402
+from lib.hook_gates import index_read_gate, observe_index_read, unbounded_search_trap  # noqa: E402
 
 _DTG_SPEC = importlib.util.spec_from_file_location("check_dtg_stamps", Path(__file__).resolve().parent / "check-dtg-stamps.py")
 _DTG_MOD = importlib.util.module_from_spec(_DTG_SPEC) if _DTG_SPEC and _DTG_SPEC.loader else None
@@ -125,9 +126,19 @@ def normalize_payload(payload: dict) -> tuple[str, dict, str, str]:
             str(payload.get("session_id") or ""), str(payload.get("transcript_path") or ""))
 
 
+REPO_ROOT = Path(__file__).resolve().parents[1]
+
+
+def _index_file(cfg: dict) -> Path:
+    return resolve_path(REPO_ROOT, cfg, "memory_dir") / "INDEX_method.md"
+
+
 def check_payload(payload: dict, cfg: dict) -> tuple[bool, str, str | None]:
     hs = cfg.get("hard_stops", {})
     tool_name, tool_input, session_id, transcript_path = normalize_payload(payload)
+    index_gate_on = hs.get("index_method_read_gate", True)
+    if index_gate_on:
+        observe_index_read(tool_name, tool_input, session_id, _index_file(cfg))
 
     if tool_name in BASH_TOOLS:
         cmd = str(tool_input.get("command") or tool_input.get("CommandLine") or "")
@@ -136,6 +147,11 @@ def check_payload(payload: dict, cfg: dict) -> tuple[bool, str, str | None]:
                 return False, f"BANNED_BASH_PATTERN: matched {pat!r}", None
         if hs.get("block_ssh_osascript", True) and ssh_osascript_trap(cmd):
             return False, SSH_OSASCRIPT_REASON, None
+        if hs.get("block_unbounded_search", True):
+            cwd = str(payload.get("cwd") or tool_input.get("Cwd") or "") or None
+            search_err = unbounded_search_trap(cmd, cwd, hs.get("unbounded_search_roots", []))
+            if search_err:
+                return False, search_err, None
         if BASH_READ_CMD_RE.search(cmd):
             for prot in hs.get("protected_read_paths", []):
                 if prot and (prot in cmd or (prot.endswith("/") and re.search(rf"(?:^|[\s/'\"=]){re.escape(prot.rstrip('/'))}(?:\b|/|$)", cmd))):
@@ -168,6 +184,15 @@ def check_payload(payload: dict, cfg: dict) -> tuple[bool, str, str | None]:
             )
             if trace_err:
                 return False, trace_err, None
+
+    # Last deny, so a retry after reading INDEX_method meets no second surprise.
+    if index_gate_on:
+        gate_err = index_read_gate(tool_name, tool_input, session_id, transcript_path, _index_file(cfg),
+                                   agy=is_agy_payload(payload))
+        if gate_err:
+            return False, gate_err, None
+
+    if _DTG_MOD is not None:
         advisory = _DTG_MOD.check_header_dtg_warn(tool_name, tool_input)
         if advisory:
             return True, "HARD_STOPS_OK", advisory

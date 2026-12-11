@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202612111153 | STATUS: CURRENT
+# DTG: 202612111344 | STATUS: CURRENT
 from __future__ import annotations
 
 import os
@@ -145,7 +145,8 @@ def deep_merge(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any]
     return merged
 
 
-HARD_STOP_LISTS = ("protected_paths", "protected_read_paths", "banned_bash_regex", "banned_mcp_args")
+HARD_STOP_LISTS = ("protected_paths", "protected_read_paths", "banned_bash_regex", "banned_mcp_args",
+                   "unbounded_search_roots")
 
 
 def merge_hard_stops(base: dict[str, Any], overlay: dict[str, Any]) -> dict[str, Any]:

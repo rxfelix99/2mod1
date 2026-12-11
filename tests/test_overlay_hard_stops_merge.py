@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202612111153 | STATUS: CURRENT
+# DTG: 202612111345 | STATUS: CURRENT
 """Overlay `[hard_stops]` lists add to the shipped defaults, and Antigravity gets exactly one decision.
 
 A reader who sets `protected_paths = [".env"]` in the overlay must keep `overlay/WATCH.md` protected, and
@@ -94,14 +94,14 @@ class TestAgyOneDecision(unittest.TestCase):
     def test_noisy_overlay_script_cannot_break_the_ask(self) -> None:
         ws = self._workspace('[hooks]\npre_tool_use = ["overlay/noisy.py"]\n',
                              {"noisy.py": "print('hello from the overlay')\n"})
-        rc, out = self._run(ws, _agy_payload("run_command", {"CommandLine": "ls"}))
+        rc, out = self._run(ws, _agy_payload("run_command", {"CommandLine": "date"}))
         self.assertEqual(rc, 0)
         self.assertEqual(json.loads(out), {"decision": "ask"})  # one document, the core's ask
 
     def test_overlay_deny_is_the_single_decision(self) -> None:
         ws = self._workspace('[hooks]\npre_tool_use = ["overlay/no.py"]\n',
                              {"no.py": "import json\nprint(json.dumps({'decision': 'deny', 'reason': 'overlay says no'}))\n"})
-        rc, out = self._run(ws, _agy_payload("run_command", {"CommandLine": "ls"}))
+        rc, out = self._run(ws, _agy_payload("run_command", {"CommandLine": "date"}))
         self.assertEqual(rc, 0)
         self.assertEqual(json.loads(out), {"decision": "deny", "reason": "overlay says no"})
 

@@ -75,6 +75,9 @@ banned_bash_regex = [
 banned_mcp_args = []               # Format: "tool_substring:forbidden_arg_key"
 block_ssh_osascript = true         # Deny osascript sent over ssh (remote consent prompt hangs, fails -1712)
 trace_header_dtg = true            # Deny a net-new header DTG that matches no clock reading this session
+block_unbounded_search = true      # Deny recursive grep/rg/find over /, /Volumes, /Users, /home or ~ without a bound
+unbounded_search_roots = []        # Extra roots to guard the same way (e.g. a large data directory)
+index_method_read_gate = true      # Refuse the first changing call of a session until memory_dir/INDEX_method.md is read in full
 
 [versions]
 claude_code = "2.1.345"

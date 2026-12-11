@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202612090317 | STATUS: CURRENT
+# DTG: 202612111345 | STATUS: CURRENT
 """Antigravity (agy) hook contract: the shipped hooks must load, run from .agents/, and print a decision.
 
 agy rejects a whole hooks.json if any PreInvocation entry is not flat, runs each command with the
@@ -76,7 +76,7 @@ class TestAgyHookContract(unittest.TestCase):
         self.assertEqual(out.get("decision"), "deny")
 
     def test_agy_harmless_call_is_neutral_ask(self) -> None:
-        rc, out = self._run_from_agents_dir(_agy_payload("run_command", {"CommandLine": "ls"}))
+        rc, out = self._run_from_agents_dir(_agy_payload("run_command", {"CommandLine": "date"}))
         self.assertEqual(rc, 0)
         self.assertEqual(out, {"decision": "ask"})  # never "allow": that would bypass the allow-list
 
