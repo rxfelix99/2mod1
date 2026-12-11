@@ -1,4 +1,4 @@
-<!-- DTG: 202611221840 -->
+<!-- DTG: 202612111503 -->
 # 2mod1
 
 > **Lay Down the Law.**
@@ -33,6 +33,22 @@ Software engineering agents rely on compilers and test suites to catch mistakes.
 
 ## Quickstart
 
+On a Mac without Apple's Command Line Tools, the first `git` or `python3` command opens a dialog offering to install them. That is expected: click **Install**, wait for it to finish, then run the command again.
+
+Install Claude Code first:
+
+```bash
+curl -fsSL https://claude.ai/install.sh | bash
+```
+
+If the installer says `~/.local/bin` is not on your `PATH`, that is expected too. Add it, then open a new Terminal tab:
+
+```bash
+echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc
+```
+
+Then clone and set up `2mod1`:
+
 ```bash
 git clone https://github.com/rxfelix99/2mod1.git
 cd 2mod1
@@ -40,14 +56,25 @@ python3 scripts/setup-2mod1.py --mode 1mod --harness claude
 python3 scripts/verify-install.py
 ```
 
-For 2-model mode (both `claude` and `agy` installed):
+For 2-model mode, also install the Antigravity CLI (`curl -fsSL https://antigravity.google/cli/install.sh | bash`), then:
 
 ```bash
 python3 scripts/setup-2mod1.py --mode 2mod
 python3 scripts/verify-install.py
 ```
 
-Start a session inside the `2mod1` directory and ask the agent questions about `2mod1` itself: which files loaded, how many bytes remain in the budget, why a rule exists, and how `sample_onboarding` runs. See [Volume I, Chapter 5 — What Do I Do Next? Getting to Know `2mod1`](docs/operations/05_getting_to_know_2mod1.md).
+Start a session from inside the `2mod1` directory:
+
+```bash
+cd 2mod1    # if you are not already there
+claude
+```
+
+The first time, `claude` asks you to sign in: use your Claude subscription (Claude Pro or higher). It then asks whether you trust this folder; answer yes.
+
+Ask the agent questions about `2mod1` itself: which files loaded, how many bytes remain in the budget, why a rule exists, and how `sample_onboarding` runs. See [Volume I, Chapter 5 — What Do I Do Next? Getting to Know `2mod1`](docs/operations/05_getting_to_know_2mod1.md).
+
+Optional packs in [`packs/`](packs/) add domain tools (for example, `mac-posture` and `ics-travel`). Each installs into `overlay/`, so upgrades never touch it; see the pack's `README.md`.
 
 ---
 
