@@ -1,14 +1,71 @@
 #!/usr/bin/env python3
-# DTG: 202611180933 | STATUS: CURRENT
+# DTG: 202612111153 | STATUS: CURRENT
 from __future__ import annotations
 
 import argparse
+import json
 import subprocess
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from lib.config import load_config  # noqa: E402
+
+
+def _find_deny(text: str) -> dict | None:
+    """Return the first `{"decision": "deny", ...}` object in `text` (whole text or one line), else None."""
+    candidates = [text.strip()] + [ln.strip() for ln in text.splitlines()]
+    for cand in candidates:
+        try:
+            obj = json.loads(cand)
+        except (ValueError, TypeError):
+            continue
+        if isinstance(obj, dict) and obj.get("decision") == "deny":
+            return obj
+    return None
+
+
+def _run_agy_pre_tool_use(root: Path, cfg: dict, stdin_data: str) -> int:
+    """Antigravity reads one decision document: the first deny, else the core's ask.
+
+    Anything else an overlay script prints goes to stderr, so it cannot make the answer malformed
+    (agy lets a call through on malformed output).
+    """
+    core = subprocess.run([sys.executable, str(root / "scripts" / "check-hard-stops.py")], cwd=str(root),
+                          input=stdin_data, capture_output=True, text=True)
+    deny = _find_deny(core.stdout)
+    if deny is not None:
+        print(json.dumps(deny))
+        return 0
+    if core.returncode != 0:
+        sys.stdout.write(core.stdout)
+        sys.stderr.write(core.stderr)
+        return core.returncode
+    core_ask: dict = {"decision": "ask"}
+    try:
+        parsed = json.loads(core.stdout)
+        if isinstance(parsed, dict) and parsed.get("decision") == "ask":
+            core_ask = parsed  # keeps an advisory `reason`
+    except ValueError:
+        pass
+    for entry in cfg.get("hooks", {}).get("pre_tool_use", []):
+        p = Path(entry)
+        if not p.is_absolute():
+            p = root / p
+        run_cmd = [sys.executable, str(p)] if p.suffix == ".py" else [str(p)]
+        proc = subprocess.run(run_cmd, cwd=str(root), input=stdin_data, capture_output=True, text=True)
+        deny = _find_deny(proc.stdout)
+        if deny is not None:
+            print(json.dumps(deny))
+            return 0
+        if proc.stdout:
+            sys.stderr.write(proc.stdout)
+        if proc.returncode != 0:
+            if proc.stderr:
+                sys.stderr.write(proc.stderr)
+            return proc.returncode
+    print(json.dumps(core_ask))
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -24,6 +81,9 @@ def main(argv: list[str] | None = None) -> int:
     stdin_data = ""
     if not sys.stdin.isatty():
         stdin_data = sys.stdin.read()
+
+    if args.harness == "agy" and args.event == "pre_tool_use":
+        return _run_agy_pre_tool_use(root, cfg, stdin_data)
 
     core_map = {
         "session_start": [

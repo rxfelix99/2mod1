@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202611180928 | STATUS: CURRENT
+# DTG: 202612111153 | STATUS: CURRENT
 from __future__ import annotations
 
 import os
@@ -145,6 +145,26 @@ def deep_merge(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any]
     return merged
 
 
+HARD_STOP_LISTS = ("protected_paths", "protected_read_paths", "banned_bash_regex", "banned_mcp_args")
+
+
+def merge_hard_stops(base: dict[str, Any], overlay: dict[str, Any]) -> dict[str, Any]:
+    """Overlay `[hard_stops]` lists add to the shipped defaults; `<list>_remove` drops a default on purpose."""
+    merged = dict(base)
+    for key, val in overlay.items():
+        if key.endswith("_remove") and key[: -len("_remove")] in HARD_STOP_LISTS:
+            continue
+        if key in HARD_STOP_LISTS and isinstance(val, list) and isinstance(base.get(key), list):
+            merged[key] = list(base[key]) + [v for v in val if v not in base[key]]
+        else:
+            merged[key] = val
+    for key in HARD_STOP_LISTS:
+        drop = overlay.get(f"{key}_remove")
+        if isinstance(drop, list) and isinstance(merged.get(key), list):
+            merged[key] = [v for v in merged[key] if v not in drop]
+    return merged
+
+
 def find_repo_root(start: Path | None = None) -> Path:
     cur = (start or Path.cwd()).resolve()
     for candidate in [cur, *cur.parents]:
@@ -168,7 +188,10 @@ def load_config(root: Path | None = None) -> tuple[Path, dict[str, Any], Path | 
     overlay_toml = overlay_root / "2mod1.overlay.toml"
     if overlay_toml.is_file():
         ovl_cfg = loads_toml(overlay_toml.read_text(encoding="utf-8"))
+        ovl_hs = ovl_cfg.pop("hard_stops", None)
         cfg = deep_merge(cfg, ovl_cfg)
+        if isinstance(ovl_hs, dict):
+            cfg["hard_stops"] = merge_hard_stops(cfg.get("hard_stops", {}), ovl_hs)
         return repo_root, cfg, overlay_toml
     return repo_root, cfg, None
 
