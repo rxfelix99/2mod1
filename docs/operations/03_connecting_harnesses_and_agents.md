@@ -1,4 +1,4 @@
-<!-- DTG: 202611271544 -->
+<!-- DTG: 202612111152 -->
 # Chapter 3 — Connecting Harnesses and Agents
 
 ## 3.1 Division of Labor Between Two Executives
@@ -60,7 +60,7 @@ You can run `claude` and `agy` from the command line exactly as you would in VS 
 | Claude Code | `claude -c` | `claude --resume` (opens a picker) |
 | Antigravity | `agy -c` | `agy --resume <ID>` (alias `-r`) |
 
-*`agy` flags measured from `agy --help`, version `1.5.17`.*
+*`agy` flags measured from `agy --help`, version `1.5.29`.*
 
 **Concurrency and the watch:** tabs do not change the writer rule. In `2mod` mode, only the on-watch executive writes to shared memory and projects. Run the off-watch executive's tabs for reading and review only. Two writing tabs of the same executive can edit the same file, as they can in VS Code. Keep one writing session per project at a time.
 
