@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202612111153 | STATUS: CURRENT
+# DTG: 202612111504 | STATUS: CURRENT
 from __future__ import annotations
 
 import argparse
@@ -77,7 +77,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--harness", choices=["claude", "agy"], required=True)
     args = parser.parse_args(argv)
 
-    root, cfg, _ = load_config()
+    root, cfg, _ = load_config(Path(__file__).resolve().parents[1])  # the repo, whatever the session cwd
     stdin_data = ""
     if not sys.stdin.isatty():
         stdin_data = sys.stdin.read()

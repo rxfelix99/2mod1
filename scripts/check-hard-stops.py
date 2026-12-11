@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202612111344 | STATUS: CURRENT
+# DTG: 202612111504 | STATUS: CURRENT
 from __future__ import annotations
 
 import argparse
@@ -11,7 +11,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from lib.config import load_config, resolve_path  # noqa: E402
-from lib.hook_gates import index_read_gate, observe_index_read, unbounded_search_trap  # noqa: E402
+from lib.hook_gates import index_read_gate, observe_index_read, strip_data_heredocs, unbounded_search_trap  # noqa: E402
 
 _DTG_SPEC = importlib.util.spec_from_file_location("check_dtg_stamps", Path(__file__).resolve().parent / "check-dtg-stamps.py")
 _DTG_MOD = importlib.util.module_from_spec(_DTG_SPEC) if _DTG_SPEC and _DTG_SPEC.loader else None
@@ -142,8 +142,9 @@ def check_payload(payload: dict, cfg: dict) -> tuple[bool, str, str | None]:
 
     if tool_name in BASH_TOOLS:
         cmd = str(tool_input.get("command") or tool_input.get("CommandLine") or "")
+        shell_text = strip_data_heredocs(cmd)  # code fed to python or cat is data, not a command line
         for pat in hs.get("banned_bash_regex", []):
-            if re.search(pat, cmd):
+            if re.search(pat, shell_text):
                 return False, f"BANNED_BASH_PATTERN: matched {pat!r}", None
         if hs.get("block_ssh_osascript", True) and ssh_osascript_trap(cmd):
             return False, SSH_OSASCRIPT_REASON, None
@@ -237,7 +238,7 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps({"decision": "block", "reason": msg}))
         return 2
     if advisory:
-        print(json.dumps({"hookSpecificOutput": {"additionalContext": advisory}}))
+        print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": advisory}}))
     return 0
 
 

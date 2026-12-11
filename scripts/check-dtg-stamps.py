@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202612111343 | STATUS: CURRENT
+# DTG: 202612111504 | STATUS: CURRENT
 from __future__ import annotations
 
 import argparse
@@ -368,7 +368,7 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         warn = check_header_dtg_warn(tool_name, tool_input)
         if warn:
-            print(json.dumps({"hookSpecificOutput": {"additionalContext": warn}}))
+            print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": warn}}))
         return 0
 
     root, _, _ = load_config()

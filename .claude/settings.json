@@ -18,7 +18,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 scripts/run-hook.py session_start --harness claude"
+            "command": "python3 \"$CLAUDE_PROJECT_DIR\"/scripts/run-hook.py session_start --harness claude"
           }
         ]
       }
@@ -29,7 +29,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 scripts/run-hook.py user_prompt_submit --harness claude"
+            "command": "python3 \"$CLAUDE_PROJECT_DIR\"/scripts/run-hook.py user_prompt_submit --harness claude"
           }
         ]
       }
@@ -40,7 +40,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 scripts/run-hook.py pre_tool_use --harness claude"
+            "command": "python3 \"$CLAUDE_PROJECT_DIR\"/scripts/run-hook.py pre_tool_use --harness claude"
           }
         ]
       }

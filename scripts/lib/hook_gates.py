@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202612111344 | STATUS: CURRENT
+# DTG: 202612111504 | STATUS: CURRENT
 """Two PreToolUse gates used by scripts/check-hard-stops.py.
 
 1. Unbounded search guard: deny a recursive grep, an rg or a find that would walk the whole disk, a mounted
@@ -76,6 +76,32 @@ def _strip_heredoc_bodies(cmd: str) -> str:
         for delim in delims:
             while i < len(lines) and lines[i].strip() != delim:
                 i += 1
+            i += 1
+    return "\n".join(out)
+
+
+SHELL_FEEDERS = {"sh", "bash", "zsh", "dash", "ksh", "fish", "ssh"}
+
+
+def strip_data_heredocs(cmd: str) -> str:
+    """Drop heredoc bodies that are data (code for python, text for cat); keep a body a shell or ssh will run."""
+    lines = cmd.split("\n")
+    out: list[str] = []
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        out.append(line)
+        delims = [m.group(2) for m in HEREDOC_RE.finditer(line)]
+        words = {posixpath.basename(w) for w in re.split(r"[\s;&|()]+", line) if w}
+        i += 1
+        for delim in delims:
+            keep = bool(words & SHELL_FEEDERS)
+            while i < len(lines) and lines[i].strip() != delim:
+                if keep:
+                    out.append(lines[i])
+                i += 1
+            if keep and i < len(lines):
+                out.append(lines[i])
             i += 1
     return "\n".join(out)
 
