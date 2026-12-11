@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202611221738 | STATUS: CURRENT
+# DTG: 202612111504 | STATUS: CURRENT
 from __future__ import annotations
 
 import argparse
@@ -14,6 +14,7 @@ from lib.dtg import validate_dtg_file  # noqa: E402
 
 PLAN_STEP_RE = re.compile(r"^- (S\d+(?:\.\d+)?)[.:]\s+(✅\s+)?(.+?)(?:\s+—\s+\*\*Run on:\*\*\s*(.+))?$")
 BOLD_PLAN_STEP_RE = re.compile(r"^- \*\*S\d+(?:\.\d+)?[.:]?\*\*")
+STEP_BULLET_RE = re.compile(r"^- (?:✅\s*)?(S\d+(?:\.\d+)?)")
 AMBIGUOUS_STEP_RE = re.compile(r"\bStep\s+\d+\b")
 SBS_STEP_RE = re.compile(r"^##\s+(S\d+(?:\.\d+)?)\s+—\s+(.+)$")
 WIKILINK_RE = re.compile(r"\[\[([^\]]+)\]\]")
@@ -58,6 +59,9 @@ def audit_one_project(root: Path, cfg: dict, slug: str) -> dict:
                 findings.append(f"STEP_AMBIGUOUS: bolded step bullet in {core_files['plan'].name}: {sline[:40]}")
                 continue
             m = PLAN_STEP_RE.match(sline)
+            bullet = STEP_BULLET_RE.match(sline)
+            if bullet and "✅" in sline and not (m and m.group(2) and "✅" not in m.group(3) + (m.group(4) or "")):
+                findings.append(f"PLAN_CHECKMARK_MISPLACED: {bullet.group(1)} in plan (write `- {bullet.group(1)}. ✅ <title>`)")
             if m:
                 sn, done_mark, title, run_on = m.groups()
                 if sn in plan_steps:

@@ -2,12 +2,12 @@
 trigger: model_decision
 description: "2mod1 shared law §IV-A-2, §X: Plan vs SBS structure (§N sections, SN steps), Paste:/Observed: contract, Run on:, Step Chaining, and Capture Ladder."
 ---
-# 2mod1 shared law — §IV-A-2, §X: Plan, SBS & Capture Ladder (202611221738)
+# 2mod1 shared law — §IV-A-2, §X: Plan, SBS & Capture Ladder (202612111503)
 
 ## IV-A-2. Plan and SBS Structure
 * **Sections vs. Steps:** Plan sections use `§N`; executable steps use `SN` (`S0`, `S1`, `S2`, ...). Never use `"Step N"` and never renumber existing `SN` identifiers.
 * **Three-Document Separation:**
-  * `<slug>_plan.md`: Requirements, architecture, baselines, and unbolded Step Index lines (`- S0. ...` or `- S0: ...`, carrying status `✅` + `**Run on:**` model/effort; never bold `- **S0.**`).
+  * `<slug>_plan.md`: Requirements, architecture, baselines, and unbolded Step Index lines (`- S0. ...` or `- S0: ...`, carrying `**Run on:**` model/effort; a closed step puts `✅` right after the separator, `- S0. ✅ Title`, where `audit-project.py` reads it; never bold `- **S0.**`).
   * `<slug>_sbs.md`: Sparse, unexecuted procedures only. Once a step is closed, remove it from SBS.
   * `<slug>_log.md`: Append-only execution evidence and dated `## YYYYMMDDTTTT · SN` level-2 closures.
 * **The `Paste:` / `Observed:` Contract:**

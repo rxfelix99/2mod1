@@ -1,4 +1,4 @@
-<!-- DTG: 202612041358 -->
+<!-- DTG: 202612111504 -->
 # Chapter 2 — Installation and Setup
 
 ## 2.1 Prerequisites on a Standard Mac
@@ -28,6 +28,7 @@ python3 scripts/setup-2mod1.py --mode 1mod --harness claude
 ## 2.3 Files Created by Setup
 - `overlay/2mod1.overlay.toml`: local mode and path overrides (`memory_dir`, `projects_dir`, `personality_dir`, `reviews_dir`, `watch_marker_file`).
 - `overlay/WATCH.md`: single active `**On watch: <Agent>**` marker.
+- `overlay/OVERLAY_LAW.md`: your own rules, loaded on every turn after `AGENTS.md`; setup writes an empty one with a load sentinel and never overwrites yours.
 - `overlay/personality/exec_a.md` and `exec_b.md`: copied from `personality/{solon,scipio}.template.md`.
 - `overlay/memory/`: initialized as its own local Git repository seeded from `memory/`.
 - `overlay/projects/`: seeded with `_template/` and `sample_onboarding/`.

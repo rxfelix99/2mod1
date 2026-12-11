@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-# DTG: 202611211146 | STATUS: CURRENT
+# DTG: 202612111504 | STATUS: CURRENT
 from __future__ import annotations
 
 import argparse
 import re
+import secrets
 import shutil
 import subprocess
 import sys
@@ -114,6 +115,19 @@ def main(argv: list[str] | None = None) -> int:
                 cwd=str(root),
                 check=True,
                 capture_output=True,
+            )
+
+        # Seed an empty overlay law: the bootstraps import it, and an absent import reads as a broken install
+        law_dst = overlay_root / "OVERLAY_LAW.md"
+        if not law_dst.exists():
+            law_dst.write_text(
+                f"<!-- DTG: {now_dtg()} -->\n"
+                "# Overlay Law\n\n"
+                "Your own rules for this workspace go here. `CLAUDE.md` and `GEMINI.md` load this file on every turn, "
+                "after `AGENTS.md`; keep it within `overlay_law_max_bytes` (`verify-install.py` measures it). "
+                "Upstream updates never touch it.\n\n"
+                f"Load sentinel (probe only; keep as the last line): SENTINEL-OVERLAY-{secrets.token_hex(4)}\n",
+                encoding="utf-8",
             )
 
         subprocess.run([sys.executable, str(root / "scripts" / "sync-skills.py")], cwd=str(root), check=True)
