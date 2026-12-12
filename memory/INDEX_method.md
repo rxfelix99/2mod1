@@ -1,11 +1,11 @@
-<!-- DTG: 202612041359 -->
+<!-- DTG: 202612111703 -->
 # Method & Epistemics Index
 
 *Hard cap: ≤ 24,000 B (`wc -c`); each entry bullet ≤ 400 B.*
 
 ## Verification & Evidence Scope
 - [Say only what the evidence supports](feedback_evidence_scope_vs_claim.md) — verify the premise before its consequences; cite the store read in-session or tag `[inferred]`
-- [A confirmation must be able to come out NEGATIVE](feedback_confirmation_must_discriminate.md) — finish *"if the rival were true, this test would show ___"* before running a check
+- [A confirmation must be able to come out NEGATIVE](feedback_confirmation_must_discriminate.md) — finish *"if the rival were true, this test would show ___"* before running a check; a check must not match the document that states it
 - [A check covers only what it reads](feedback_check_covers_what_it_reads.md) — list a queue's distinct status values before trusting a zero; read the log, not the last exit code; benchmark with the callers' defaults
 
 ## Multi-Agent Governance
