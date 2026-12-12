@@ -1,4 +1,4 @@
-<!-- DTG: 202612111503 -->
+<!-- DTG: 202612111648 -->
 # 2mod1
 
 > **Lay Down the Law.**
@@ -70,7 +70,7 @@ cd 2mod1    # if you are not already there
 claude
 ```
 
-The first time, `claude` asks you to sign in: use your Claude subscription (Claude Pro or higher). It then asks whether you trust this folder; answer yes.
+The first time, `claude` asks you to sign in: use your Claude subscription (Claude Pro or higher). It then asks whether you trust this folder. Every earlier prompt can stay at its default, but this one cannot: the highlighted choice does not trust the folder, so move the selection to the trust option before you press Return. Claude Code remembers the answer, so the question comes only once per folder.
 
 Ask the agent questions about `2mod1` itself: which files loaded, how many bytes remain in the budget, why a rule exists, and how `sample_onboarding` runs. See [Volume I, Chapter 5 — What Do I Do Next? Getting to Know `2mod1`](docs/operations/05_getting_to_know_2mod1.md).
 
