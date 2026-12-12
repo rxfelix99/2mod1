@@ -1,4 +1,4 @@
-<!-- DTG: 202612111648 -->
+<!-- DTG: 202612111728 -->
 # 2mod1
 
 > **Lay Down the Law.**
@@ -47,14 +47,18 @@ If the installer says `~/.local/bin` is not on your `PATH`, that is expected too
 echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc
 ```
 
-Then clone and set up `2mod1`:
+### Install `2mod1`
+
+Download the current release from GitHub and set it up:
 
 ```bash
-git clone https://github.com/rxfelix99/2mod1.git
+git clone --branch v0.7.1 https://github.com/rxfelix99/2mod1.git
 cd 2mod1
 python3 scripts/setup-2mod1.py --mode 1mod --harness claude
 python3 scripts/verify-install.py
 ```
+
+Git then prints a long note that you are in "detached HEAD" state. That is expected when you clone a release tag; nothing is wrong. To upgrade later, run `git pull --ff-only origin main` inside `2mod1`.
 
 For 2-model mode, also install the Antigravity CLI (`curl -fsSL https://antigravity.google/cli/install.sh | bash`), then:
 
