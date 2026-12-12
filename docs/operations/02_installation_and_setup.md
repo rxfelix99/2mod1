@@ -1,4 +1,4 @@
-<!-- DTG: 202612111504 -->
+<!-- DTG: 202612120947 -->
 # Chapter 2 — Installation and Setup
 
 ## 2.1 Prerequisites on a Standard Mac
@@ -13,10 +13,12 @@ On a standard macOS node (`macOS 13.0+`):
 **BEFORE YOU RUN:** Confirm `git --version` and `python3 --version` succeed.
 **DO:**
 ```bash
-git clone https://github.com/rxfelix99/2mod1.git
+git clone --branch v0.7.2 https://github.com/rxfelix99/2mod1.git
 cd 2mod1
 python3 scripts/setup-2mod1.py --mode 1mod --harness claude
 ```
+*(The clone names the current release tag, so Git prints a note that you are in "detached HEAD" state; that is expected. To upgrade later, run `git pull --ff-only origin main` inside `2mod1`.)*
+
 *(Pass `--mode 2mod` if both `claude` and `agy` are installed; pass `--with-example-overlay` to copy `overlay.example/` into `overlay/`.)*
 
 **EXPECT:**

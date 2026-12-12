@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-# DTG: 202612111501 | STATUS: CURRENT
+# DTG: 202612120947 | STATUS: CURRENT
 """Fixes from a fresh-install run: hook paths, advisory shape, overlay law stub, heredoc data, plan checkmarks."""
 from __future__ import annotations
 
 import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -143,6 +144,23 @@ class TestPlanCheckmarkPosition(unittest.TestCase):
                      "- S0. Done thing — **Run on:** A · Low ✅"):
             found = self._findings(line)
             self.assertTrue(any(f.startswith("PLAN_CHECKMARK_MISPLACED: S0") for f in found), f"{line!r}: {found}")
+
+
+class ClonePinTests(unittest.TestCase):
+    """Every documented clone names the same release tag, so a reader gets the published release."""
+
+    CLONE = re.compile(r"git clone (?:--branch (v\d+\.\d+\.\d+) )?https://github\.com/rxfelix99/2mod1\.git")
+    DOCS = ("README.md", "docs/operations/02_installation_and_setup.md")
+
+    def test_every_documented_clone_pins_the_same_release_tag(self) -> None:
+        tags = {}
+        for rel in self.DOCS:
+            found = self.CLONE.findall((REPO_ROOT / rel).read_text(encoding="utf-8"))
+            self.assertTrue(found, f"{rel}: no clone command")
+            for tag in found:
+                self.assertTrue(tag, f"{rel}: clone without --branch <release tag>")
+                tags.setdefault(tag, []).append(rel)
+        self.assertEqual(len(tags), 1, f"clone tags differ: {tags}")
 
 
 if __name__ == "__main__":
