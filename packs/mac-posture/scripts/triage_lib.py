@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202612091549 | STATUS: CURRENT
+# DTG: 202612111832 | STATUS: CURRENT
 """Log triage for the mac-posture pack: records `mac_posture_events/1` from the unified log.
 
 Read-only and unprivileged. Every read is `/usr/bin/log show` with a fixed predicate held in
@@ -59,6 +59,12 @@ BTM_REGISTER = re.compile(r"^(?:registerLaunchItem|registerItem): uid=(-?\d+), t
 BTM_URL = re.compile(r", url=(.*), config=[^,]*$")
 NEW_ITEM_HEAD = "registerLaunchItem: result="
 PAM_FAIL = re.compile(r"^error: PAM: (.+?) for (illegal user )?(.*) from (\S+)$", re.DOTALL)
+# macOS 27.2.1 keeps sshd's Info-level `Accepted ...` line for minutes only, but each accepted login's
+# sshd-session also writes Default-level PAM credential lines, kept like the rest (measured: 26 of 26
+# logins over 60 minutes). They name the user, not the source.
+PAM_SETCRED = re.compile(r"^(?:in pam_sm_setcred\(\): )?pam_sm_setcred: (?:krb5|ntlm) user (.*) "
+                         r"doesn't have an? (?:principal|password)$", re.DOTALL)
+UNKNOWN_SOURCE = "unknown"
 
 
 # --- time ----------------------------------------------------------------------
@@ -185,6 +191,9 @@ def parse_ssh(message: str) -> dict:
             # (no port). The user may contain " from "; the daemon appends the real source last.
             kind = "invalid" if m.group(2) else "failed"
             return {"kind": kind, "user": m.group(3), "source": source_of(m.group(4))}
+        m = PAM_SETCRED.match(message)
+        if m:
+            return {"kind": "session", "user": m.group(1), "source": UNKNOWN_SOURCE}
         return {"kind": "other"}
     ends = list(re.finditer(r"(\S+) port (\d+)", rest))
     if not ends:
@@ -364,15 +373,25 @@ def connections(raw):
     `Connection closed ... [preauth]`), so counting lines would triple a single attempt.
     A connection is the lines of one pid within CONNECTION_GAP of each other; it is `accepted`
     if any line is, else `invalid` if any line is, else `failed`. Lines without a pid, and
-    non-login lines, stand alone."""
+    non-login lines, stand alone.
+
+    A PAM credential (`session`) line marks an accepted login whose `Accepted` line may have
+    expired; it joins its pid's accepted connection however long the session ran (the second
+    line comes at logout). A connection with session lines and no `Accepted` line is accepted
+    from an unknown source. A session line without a pid cannot be tied to a login and is ignored."""
     out, groups = [], {}
     for when, message, pid in raw:
         parsed = parse_ssh(message)
+        if parsed["kind"] == "session" and pid is None:
+            parsed = {"kind": "other"}
         if parsed["kind"] == "other" or pid is None:
             out.append((when, message, parsed))
             continue
         group = groups.get(pid)
-        if group is None or (when - group["last"]).total_seconds() > CONNECTION_GAP:
+        joins_session = group is not None and parsed["kind"] == "session" and any(
+            l[2]["kind"] in ("accepted", "session") for l in group["lines"])
+        if group is None or (not joins_session and
+                             (when - group["last"]).total_seconds() > CONNECTION_GAP):
             group = groups[pid] = {"last": when, "first": when, "lines": []}
             out.append(group)
         group["last"] = when
@@ -384,9 +403,12 @@ def connections(raw):
             continue
         lines = entry["lines"]
         accepted = next((l for l in lines if l[2]["kind"] == "accepted"), None)
-        failures = [l for l in lines if l[2]["kind"] != "accepted"]
+        session = next((l for l in lines if l[2]["kind"] == "session"), None)
+        failures = [l for l in lines if l[2]["kind"] not in ("accepted", "session")]
         if accepted:
             merged.append((accepted[0], accepted[1], accepted[2]))
+        elif session:
+            merged.append((session[0], session[1], {**session[2], "kind": "accepted"}))
         if failures:  # failed tries before an accept still count as one failed attempt
             pick = next((l for l in failures if l[2]["kind"] == "invalid"), None) or failures[0]
             merged.append((failures[0][0], pick[1], pick[2]))
@@ -424,7 +446,7 @@ def triage_e3(ctx, start, end, cover):
     if rc != 0:
         return shell("error")
     events = [(w, m) for w, m, _ in raw]
-    keys, accepted_sources, sources, counted, ignored = Keys(), set(), set(), 0, 0
+    keys, accepted_sources, sources, counted, ignored, unsourced = Keys(), set(), set(), 0, 0, 0
     for when, message, parsed in connections(raw):
         if parsed["kind"] == "other":
             ignored += 1
@@ -433,7 +455,9 @@ def triage_e3(ctx, start, end, cover):
         source, user = parsed["source"], parsed["user"][:RAW_USER_CAP]
         sources.add(source)
         ok = parsed["kind"] == "accepted"
-        if ok:
+        if ok and source == UNKNOWN_SOURCE:
+            unsourced += 1
+        elif ok:
             accepted_sources.add(source)
         keys.add((source, user), when, message, accepted=int(ok), failed=int(not ok))
 
@@ -453,6 +477,7 @@ def triage_e3(ctx, start, end, cover):
     return finish_class(
         out, counted, [e[0] for e in events], by_key, overflow, ignored=ignored,
         accepted=sum(r["extra"].get("accepted", 0) for r in keys.rows.values()),
+        accepted_unsourced=unsourced,
         accepted_sources=sorted(map(clean_source, accepted_sources))[:200],
         sources=sorted(map(clean_source, sources))[:200])
 
@@ -716,6 +741,13 @@ def render_lines(record: dict, reduce: bool = False) -> list:
         if cid == "E2" and state in ("full", "gap"):
             lines.append(bar("refusals only: successful sudo is not logged by macOS 27.2.1 "
                              "(measured), so a count of 0 does not mean sudo was unused"))
+        if cid == "E3" and state in ("full", "gap"):
+            lines.append(bar("macOS 27.2.1 drops the line naming an accepted login's source within "
+                             "minutes (measured); older logins count from PAM credential lines, source "
+                             "unknown. An account with a Kerberos principal or NTLM password may not "
+                             "write those, so its older logins may be missing"))
+            if cls.get("accepted_unsourced"):
+                lines.append(bar(f"accepted with source unknown: {num(cls.get('accepted_unsourced'))}"))
         for entry in cls.get("by_key", []):
             if cid == "E1":
                 lines.append(bar(f"{entry.get('key')}: {num(entry.get('count'))} attempts, "

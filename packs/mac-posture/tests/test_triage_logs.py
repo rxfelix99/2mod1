@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202612091547 | STATUS: CURRENT
+# DTG: 202612111833 | STATUS: CURRENT
 """Tests for log triage in the mac-posture pack (invented fixtures; no command touches the host).
 
 Addresses are documentation ranges (198.51.100.0/24, 203.0.113.0/24); private-range and
@@ -547,6 +547,57 @@ class TestMacos27Shapes(Base):
         self.run_triage()
         row = self.cls("E3")["by_key"][0]
         self.assertEqual((self.cls("E3")["count"], row["failed"], row["accepted"]), (2, 1, 1))
+
+    # sshd's Info-level `Accepted` line is gone within minutes on macOS 27.2.1; the
+    # Default-level PAM credential lines (two per login: krb5 at login, ntlm at logout) stay.
+    KRB5 = "in pam_sm_setcred(): pam_sm_setcred: krb5 user {} doesn't have a principal"
+    NTLM = "in pam_sm_setcred(): pam_sm_setcred: ntlm user {} doesn't have a password"
+
+    def test_an_expired_accept_is_counted_once_from_pam_lines_with_source_unknown(self):
+        self.audit("warn", "exposed (confirm intended): com.openssh.sshd")
+        t = at(NOW, minutes=-50)
+        self.log.e3 = [ssh(t, self.KRB5.format("alice"), 70),
+                       ssh(at(t, minutes=20), self.NTLM.format("alice"), 70)]  # logout 20 min later
+        self.run_triage()
+        e3 = self.cls("E3")
+        self.assertEqual((e3["count"], e3["accepted"], e3["accepted_unsourced"]), (1, 1, 1))
+        self.assertEqual(e3["by_key"][0]["source"], tri.UNKNOWN_SOURCE)
+        self.assertEqual(e3["accepted_sources"], [])
+        self.assertNotIn("new source", self.flags())
+
+    def test_an_accept_with_its_pam_lines_is_one_login_with_its_source(self):
+        self.audit("warn", "exposed (confirm intended): com.openssh.sshd")
+        t = at(NOW, minutes=-5)
+        self.log.e3 = [ssh(t, f"Accepted password for alice from {PUB} port 9 ssh2", 71),
+                       ssh(at(t, seconds=1), self.KRB5.format("alice"), 71),
+                       ssh(at(t, minutes=3), self.NTLM.format("alice"), 71)]
+        self.run_triage()
+        e3 = self.cls("E3")
+        self.assertEqual((e3["count"], e3["accepted"], e3["accepted_unsourced"]), (1, 1, 0))
+        self.assertEqual(e3["accepted_sources"], [PUB])
+
+    def test_pam_lines_of_different_pids_are_different_logins(self):
+        self.audit("warn", "exposed (confirm intended): com.openssh.sshd")
+        t = at(NOW, minutes=-40)
+        self.log.e3 = [ssh(at(t, seconds=i), self.KRB5.format("alice"), 80 + i) for i in range(5)]
+        self.run_triage()
+        self.assertEqual(self.cls("E3")["accepted"], 5)
+
+    def test_a_pam_line_without_a_pid_is_ignored(self):
+        self.audit("warn", "exposed (confirm intended): com.openssh.sshd")
+        self.log.e3 = [ssh(at(NOW, minutes=-5), self.KRB5.format("alice"))]
+        self.run_triage()
+        e3 = self.cls("E3")
+        self.assertEqual((e3["count"], e3["ignored"]), (0, 1))
+
+    def test_the_report_states_the_expiry_and_the_unsourced_count(self):
+        self.audit("warn", "exposed (confirm intended): com.openssh.sshd")
+        self.log.e3 = [ssh(at(NOW, minutes=-30), self.KRB5.format("alice"), 90)]
+        self.run_triage()
+        text = "\n".join(tri.render_lines(self.newest()))
+        self.assertIn("| macOS 27.2.1 drops the line naming an accepted login's source", text)
+        self.assertIn("| accepted with source unknown: 1", text)
+        self.assertIn("older logins may be missing", text)  # whole note survives the bar cap
 
     def test_a_reused_pid_after_a_pause_is_a_new_connection(self):
         self.audit("warn", "exposed (confirm intended): com.openssh.sshd")
