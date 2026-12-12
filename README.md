@@ -1,4 +1,4 @@
-<!-- DTG: 202612111728 -->
+<!-- DTG: 202612111836 -->
 # 2mod1
 
 > **Lay Down the Law.**
@@ -52,7 +52,7 @@ echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc
 Download the current release from GitHub and set it up:
 
 ```bash
-git clone --branch v0.7.1 https://github.com/rxfelix99/2mod1.git
+git clone --branch v0.7.2 https://github.com/rxfelix99/2mod1.git
 cd 2mod1
 python3 scripts/setup-2mod1.py --mode 1mod --harness claude
 python3 scripts/verify-install.py
