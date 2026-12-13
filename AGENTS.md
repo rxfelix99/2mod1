@@ -1,4 +1,4 @@
-# 2mod1 Shared Law (202612130822)
+# 2mod1 Shared Law (202612130902)
 *Model-neutral governance for every executive agent working this workspace. Antigravity loads `AGENTS.md` and `.agents/rules/` automatically; `CLAUDE.md` imports it via `@AGENTS.md`. Keep this file ≤ 15,000 B (`wc -c`) so overlay law fits safely inside the 55,000 B always-on budget (dense governance text runs ≤ 3.18 B/token).*
 
 **Section index.** The shared law spans six files; `§` numbers are global.
@@ -34,7 +34,7 @@
   4. Verify with `git -C <memory_dir> show --stat HEAD`.
   5. Keep `MEMORY.md` ≤ `17,000 B`, each `INDEX_*.md` ≤ `24,000 B`, and each index bullet ≤ `400 B` (prefix only with `🆕`, `🛑`, or `⚠️` before `[Title](file.md) — ...`; never delete "derivable" rules from shared `memory_dir`).
 * **Steward Duty & Conflicts:** Report any error, broken link, stale assertion, or contradiction explicitly and at once. Neither agent silently reverts the other's work; log disagreements in `reviews/` and let the Captain rule.
-* **Peer Review Is Offered; the Captain Decides (`2mod`):** When either exec produces a major build or plan (a new or re-planned project plan or SBS; a new or substantially rewritten script, hook or skill; a law draft; any design the Captain approves before it runs), its reply ends by recommending Executive Peer Review by the other exec, naming the artifact and the exact `python3 scripts/peer-review.py <artifact> --topic <slug>` command (§XIV). Skip a routine fix, or a version already reviewed (cite its `reviews/` record). `1mod` mode has no peer, so no recommendation.
+* **Peer Review Is Offered; the Captain Decides (`2mod`):** When the exec on watch produces a major build or plan (a new or re-planned project plan or SBS; a new script, hook or skill, or one that gains a gate, contract or schema; a draft of law or a bootstrap file; a new design or architecture), its reply ends by recommending Executive Peer Review by the off-watch exec, naming the artifact path and the exact `python3 scripts/peer-review.py <artifact> --topic <slug>` command (§XIV). An off-watch exec hands its draft to the exec on watch, who reviews it in session. Skip a routine fix; a routine gated run of an existing skill or script (delta, worklist, triage or patch proposal); or a version already reviewed (cite its `reviews/` record). `1mod` mode has no peer, so no recommendation.
 * **Timestamp Rule:** Run `date +%Y%m%d%H%M` before writing any governance or document DTG stamp (`YYYYMMDDTTTT`, 24-hour local time).
 
 ## II. Epistemic Data Access Logic
