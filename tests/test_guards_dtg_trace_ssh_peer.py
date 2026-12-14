@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202612041359 | STATUS: CURRENT
+# DTG: 202612141428 | STATUS: CURRENT
 """Header-DTG traceability, ssh-osascript guard, peer-review named-file inlining, record shape, settings deny rules.
 
 All dates are fixed in the past and "now" is pinned, so no test depends on the clock.
@@ -207,7 +207,7 @@ class TestPeerReviewNamedFiles(unittest.TestCase):
                                    "--topic", "t", "--dry-run"], cwd=str(REPO_ROOT), capture_output=True, text=True)
             self.assertEqual(proc.returncode, PEER_REVIEW.NAMED_FILE_REFUSED_RC, proc.stderr)
             self.assertIn("NAMED_FILE_REFUSED", proc.stderr)
-            art.write_text("Review scripts/watch.py please.\n", encoding="utf-8")
+            art.write_text("Review scripts/watch.py please.\n" + "Context line for the reviewer.\n" * 8, encoding="utf-8")
             proc = subprocess.run([sys.executable, str(REPO_ROOT / "scripts" / "peer-review.py"), str(art),
                                    "--topic", "t", "--dry-run"], cwd=str(REPO_ROOT), capture_output=True, text=True)
             self.assertEqual(proc.returncode, 0, proc.stderr)

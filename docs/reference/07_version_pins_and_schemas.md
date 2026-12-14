@@ -1,4 +1,4 @@
-<!-- DTG: 202612111152 -->
+<!-- DTG: 202612141428 -->
 # Section 7 — Version Pins, Transcript Schemas, and Clean-VM Baseline
 
 ## 7.1 Pinned Tool Versions (`2mod1.toml` `[versions]`)
@@ -10,7 +10,7 @@
 
 ## 7.2 Headless Peer-Review Invocation
 - **Claude Code (`exec_b`):** `claude -p --model <model> --tools "" --permission-mode plan "<prompt>"`
-- **Antigravity (`exec_a`):** `agy --mode plan --model <model> -p "<prompt>"` *(flags first, `-p` last; defaults to `gemini-4-hydrogen-high` via `agents.exec_a_peer_review_model`)*
+- **Antigravity (`exec_a`):** `agy --mode plan --settings '<deny list>' --model <model> -p "<prompt>"` *(flags first, `-p` last; the deny list refuses every tool namespace, MCP included; defaults to `gemini-4-hydrogen-high` via `agents.exec_a_peer_review_model`)*
 
 ## 7.3 Pinned `P1`–`P7` Transcript Schemas (`scripts/extract-personality.py`)
 - **Claude Code (`2.1.304` / `2.1.330`):** JSON Lines (JSONL) with `type` (`user`, `assistant`, `api-request-blob`, `api-request`, `api-request-shape`, `attachment`, `queue-operation`, `file-history-snapshot`, `last-prompt`, `ai-title`, `cost-state`, `atis-latch`), `cwd`, `isSidechain`, `promptSource`/`turnOrigin`, `message.content`. Extractor keeps `user`/`assistant` where `isSidechain == false`, `cwd` matches workspace, and `isMeta`/`sourceToolUseID`/`toolUseResult` are absent; drops `api-request-blob`, `tool_result`, and `<system-reminder>` blocks.

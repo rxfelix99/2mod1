@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-# DTG: 202612041355 | STATUS: CURRENT
+# DTG: 202612141428 | STATUS: CURRENT
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import subprocess
 import sys
@@ -26,6 +27,31 @@ SSH_KEY_NAME_RE = re.compile(r"^id_(rsa|dsa|ecdsa|ed25519)", re.I)
 PATH_MENTION_RE = re.compile(
     r"(?<![\w/.~-])(~?/?(?:[\w.-]+/)*\.?[\w-]+(?:\.[\w-]+)*\.[A-Za-z][A-Za-z0-9]{0,7}|~?/?(?:[\w.-]+/)*\.[A-Za-z][\w-]*)(?::\d+(?:-\d+)?)?"
 )
+
+
+# --- Empty-artifact floor ------------------------------------------------------------------------
+# A review of nothing still bills a model run: a failed `$(cat file)` or an empty `git show` expands to an
+# empty artifact without any error. Under 200 B (UTF-8, surrounding whitespace stripped) is refused before
+# any packet is built; a real plan, diff or design carries more than that.
+ARTIFACT_MIN_BYTES = 200
+ARTIFACT_TOO_SMALL_RC = 4
+
+# --- Reviewer tool lockdown ----------------------------------------------------------------------
+# Claude Code runs the peer with no tools at all (`--tools ""`). Antigravity has no such flag, and plan mode
+# alone still lets its agent call MCP servers. A --settings deny rule for every permission namespace refuses
+# shell, file reads and writes, URL access and every MCP call, including calls made by a subagent it spawns.
+# Not covered (no permission action exists for them): web search and MCP resource listing/reading, both
+# read-only. Re-check the deny list after an Antigravity upgrade.
+AGY_DENY_SETTINGS = json.dumps({"permissions": {"deny": [
+    "command(*)", "write_file(*)", "read_file(*)", "mcp(*)", "read_url(*)", "execute_url(*)", "download_url(*)",
+]}})
+
+
+def peer_command(target: str, model: str, prompt: str) -> list[str]:
+    """The headless reviewer call: flags first, the prompt last (agy needs `-p` last)."""
+    if target == "claude":
+        return ["claude", "-p", "--model", model, "--tools", "", "--permission-mode", "plan", prompt]
+    return ["agy", "--mode", "plan", "--settings", AGY_DENY_SETTINGS, "--model", model, "-p", prompt]
 
 
 def sensitive_reason(path: Path) -> str | None:
@@ -173,6 +199,11 @@ def main(argv: list[str] | None = None) -> int:
             print(f"NAMED_FILE_REFUSED: {name} ({why})", file=sys.stderr)
         print("Remove or reword those mentions; no model called.", file=sys.stderr)
         return NAMED_FILE_REFUSED_RC
+    size = len(body.strip().encode("utf-8"))
+    if size < ARTIFACT_MIN_BYTES:
+        print(f"ARTIFACT_TOO_SMALL: {artifact_path} holds {size} B (surrounding whitespace stripped), under the "
+              f"{ARTIFACT_MIN_BYTES} B floor; no model called. Check that the file was written.", file=sys.stderr)
+        return ARTIFACT_TOO_SMALL_RC
     prompt = (
         f"{contract}\n\nUse NO tools; reason from the text only.\n\n"
         f"---\nARTIFACT ({artifact_path.name}):\n{body}\n"
@@ -188,10 +219,9 @@ def main(argv: list[str] | None = None) -> int:
 
     if target == "claude":
         model = args.model or agents.get("exec_b_default_model", "opus")
-        cmd = ["claude", "-p", "--model", model, "--tools", "", "--permission-mode", "plan", prompt]
     else:
         model = args.model or agents.get("exec_a_peer_review_model", "gemini-4-hydrogen-high")
-        cmd = ["agy", "--mode", "plan", "--model", model, "-p", prompt]
+    cmd = peer_command(target, model, prompt)
 
     if args.dry_run:
         print("DRY_RUN:", " ".join(cmd[:-1]), "<prompt>")

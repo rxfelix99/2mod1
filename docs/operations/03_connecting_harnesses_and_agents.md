@@ -1,4 +1,4 @@
-<!-- DTG: 202612111152 -->
+<!-- DTG: 202612141428 -->
 # Chapter 3 — Connecting Harnesses and Agents
 
 ## 3.1 Division of Labor Between Two Executives
@@ -41,7 +41,7 @@ Match reasoning cost to task risk (`_plan` and `_sbs` steps record `**Run on:** 
 Operating across both command-line interface (CLI) tools uncovered three vendor behaviors encoded directly into `2mod1`:
 1. **Antigravity Inlines `@[...]` Includes Before Its `24,000 B` File Limit:** During a padded context test (`S3`), `agy 1.5.11` expanded `@[...]` includes inline into `GEMINI.md`. At `27,795 B` expanded, it silently dropped `overlay/OVERLAY_LAW.md` and the tail of `GEMINI.md`; at `21,996 B ≤ 24,000 B`, `6/6` sentinels loaded. Tightening `overlay_law_max_bytes` to `10,500 B` and checking `AGY_EXPANDED_CAP_EXCEEDED` in `verify-install.py` catches that silent drop.
 2. **Silent Skip on Missing `@` Includes:** Both `claude` (`@path`) and `agy` (`@[label](path)`) silently skip absent include targets without error. That enables zero-config optional overlays, and `verify-install.py` prints `overlay_presence` explicitly so a mistyped path never goes unnoticed.
-3. **Headless Isolation and Missing `workspace` in `agy` Logs:** `peer-review.py` runs `claude -p --tools "" --permission-mode plan` and `agy --mode plan ... -p` (flags first, `-p` last) to avoid macOS permission prompts and off-watch edits. Because Antigravity JSONL logs omit a workspace field, `extract-personality.py` fails closed (`rc=2`) unless the path is listed in `2mod1.overlay.toml` or confirmed via `--confirm-workspace`.
+3. **Headless Isolation and Missing `workspace` in `agy` Logs:** `peer-review.py` runs `claude -p --tools "" --permission-mode plan` and `agy --mode plan --settings <deny list> ... -p` (flags first, `-p` last) to avoid macOS permission prompts and off-watch edits. Plan mode alone does not stop Antigravity's agent from calling MCP servers; the `--settings` deny rules (`command`, `read_file`, `write_file`, `read_url`, `execute_url`, `download_url`, `mcp`) do, for subagents too. Because Antigravity JSONL logs omit a workspace field, `extract-personality.py` fails closed (`rc=2`) unless the path is listed in `2mod1.overlay.toml` or confirmed via `--confirm-workspace`.
 
 ## 3.7 Running Concurrent Command-Line Sessions
 You can run `claude` and `agy` from the command line exactly as you would in VS Code side panels, using only what ships with macOS. Use one **Terminal.app** window on the Mac that holds your `2mod1/` checkout, with **one tab per session**. You do not need a terminal multiplexer, and `2mod1` installs none.
