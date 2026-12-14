@@ -1,4 +1,4 @@
-<!-- DTG: 202612111504 -->
+<!-- DTG: 202612141428 -->
 # Section 3 — Configuration (`2mod1.toml` and `2mod1.overlay.toml`)
 
 `scripts/lib/config.py` loads `2mod1.toml` and deep-merges `<overlay_root>/2mod1.overlay.toml` if present (`$TWOMOD1_OVERLAY` overrides `[workspace] overlay_root`). Python `3.11+` uses standard-library `tomllib`; Python `3.9`–`3.10` uses the built-in `_fallback_toml_loads` parser verified for parity in `tests/test_config_and_watch.py`.
@@ -30,6 +30,7 @@
 | `hard_stops.*` | list[str] | `["overlay/WATCH.md"]` / `[]` / regexes | `check-hard-stops.py` (`protected_paths`, `protected_read_paths`, `banned_bash_regex`, `banned_mcp_args`; `banned_bash_regex` skips heredoc bodies fed to a program other than a shell or `ssh`); an overlay list adds to the default, and `<list>_remove` drops a default entry |
 | `hard_stops.block_ssh_osascript` / `trace_header_dtg` | bool | `true` / `true` | `check-hard-stops.py` (ssh `osascript` deny; untraced header-DTG deny) |
 | `hard_stops.block_unbounded_search` / `unbounded_search_roots` | bool / list[str] | `true` / `[]` | `check-hard-stops.py` (denies `grep -r`, `rg`, `find` over `/`, `/Volumes`, `/Users`, `/home`, `~` or a listed root without a bound; an overlay list adds to the default) |
+| `hard_stops.block_zsh_traps` | bool | `true` | `check-hard-stops.py` (denies a `PIPESTATUS` expansion, which zsh expands empty, and a variable holding a quoted multi-word value run as a command word, which zsh does not split; heredoc bodies fed to a program other than a shell or `ssh` are data) |
 | `hard_stops.index_method_read_gate` | bool | `true` | `check-hard-stops.py` (refuses the session's first changing call until `memory_dir/INDEX_method.md` is read in full; `date` and `git status` pass) |
 | `caps.record_shape_big_bytes` / `record_current_max_bytes` | int | `20000` / `3000` | `check-memory-banks.py` (record-shape warning) |
 | `versions.claude_code` | string | `"2.1.345"` | Docs and schema pins |

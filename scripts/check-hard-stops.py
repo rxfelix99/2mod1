@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202612111504 | STATUS: CURRENT
+# DTG: 202612141428 | STATUS: CURRENT
 from __future__ import annotations
 
 import argparse
@@ -12,6 +12,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from lib.config import load_config, resolve_path  # noqa: E402
 from lib.hook_gates import index_read_gate, observe_index_read, strip_data_heredocs, unbounded_search_trap  # noqa: E402
+from lib.zsh_traps import pipestatus_trap, varcmd_trap  # noqa: E402
 
 _DTG_SPEC = importlib.util.spec_from_file_location("check_dtg_stamps", Path(__file__).resolve().parent / "check-dtg-stamps.py")
 _DTG_MOD = importlib.util.module_from_spec(_DTG_SPEC) if _DTG_SPEC and _DTG_SPEC.loader else None
@@ -34,6 +35,17 @@ SSH_OSASCRIPT_REASON = (
     "SSH_OSASCRIPT_DENIED: osascript sent over ssh. The remote Mac's Automation consent prompt has nobody "
     "to answer it, so the call hangs (about 2 minutes) and fails with -1712. Read the state from files, "
     "plists or launchctl instead, or ask the user to run it at that Mac's console."
+)
+ZSH_PIPESTATUS_REASON = (
+    "ZSH_PIPESTATUS: the command expands PIPESTATUS. zsh (macOS, and ssh to a Mac) has no such variable: it "
+    "expands empty and any check built on it passes falsely. Use ${pipestatus[1]} (lowercase, 1-indexed). "
+    "Naming the word without expanding it (grep -n PIPESTATUS file) is allowed."
+)
+ZSH_VARCMD_REASON = (
+    "ZSH_VARIABLE_COMMAND: $NAME holds a multi-word string and is run as a command word. zsh does not "
+    "word-split an unquoted expansion, so it looks for a program named by the whole string and fails with "
+    "'command not found'. Use ${=NAME} to split it, an array (NAME=(git -C dir); $NAME[@] status), or a "
+    "function. If the value is one path containing spaces, quote it: \"$NAME\"."
 )
 
 
@@ -148,6 +160,12 @@ def check_payload(payload: dict, cfg: dict) -> tuple[bool, str, str | None]:
                 return False, f"BANNED_BASH_PATTERN: matched {pat!r}", None
         if hs.get("block_ssh_osascript", True) and ssh_osascript_trap(cmd):
             return False, SSH_OSASCRIPT_REASON, None
+        if hs.get("block_zsh_traps", True):
+            if pipestatus_trap(cmd):
+                return False, ZSH_PIPESTATUS_REASON, None
+            var = varcmd_trap(cmd)
+            if var:
+                return False, ZSH_VARCMD_REASON.replace("NAME", var), None
         if hs.get("block_unbounded_search", True):
             cwd = str(payload.get("cwd") or tool_input.get("Cwd") or "") or None
             search_err = unbounded_search_trap(cmd, cwd, hs.get("unbounded_search_roots", []))
