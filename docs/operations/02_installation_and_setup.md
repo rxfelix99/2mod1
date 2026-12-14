@@ -1,4 +1,4 @@
-<!-- DTG: 202612120947 -->
+<!-- DTG: 202612141435 -->
 # Chapter 2 — Installation and Setup
 
 ## 2.1 Prerequisites on a Standard Mac
@@ -13,7 +13,7 @@ On a standard macOS node (`macOS 13.0+`):
 **BEFORE YOU RUN:** Confirm `git --version` and `python3 --version` succeed.
 **DO:**
 ```bash
-git clone --branch v0.7.2 https://github.com/rxfelix99/2mod1.git
+git clone --branch v0.8.0 https://github.com/rxfelix99/2mod1.git
 cd 2mod1
 python3 scripts/setup-2mod1.py --mode 1mod --harness claude
 ```
