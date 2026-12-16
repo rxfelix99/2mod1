@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202612160359 | STATUS: CURRENT
+# DTG: 202612160424 | STATUS: CURRENT
 from __future__ import annotations
 
 import argparse
@@ -24,21 +24,26 @@ BUILTIN_PATTERNS = [(name, rx, ()) for name, rx in _BUILTIN]
 # file path (commit message, author line, git log header) is never excused.
 Rule = Tuple[str, "re.Pattern[str]", Tuple[str, ...]]
 
-ALLOW_MARK = " @allow "
+# `<pattern> @allow <dir>/ [@allow <dir>/ ...]`, whitespace around each keyword.
+# "@allow" is reserved: a line holding it in any other form fails closed, since
+# a mangled clause would otherwise turn the whole line into a pattern that
+# matches nothing and silently stop blocking the word.
+ALLOW_SPLIT = re.compile(r"\s+@allow(?:\s+|$)")
+ALLOW_DIR = re.compile(r"[A-Za-z0-9_+-][A-Za-z0-9._+-]*(?:/[A-Za-z0-9_+-][A-Za-z0-9._+-]*)*/")
 
 
-def parse_allow_dir(raw: str, path: Path) -> str:
-    d = raw.strip()
-    parts = d.split("/")
-    if (
-        not d
-        or not d.endswith("/")
-        or d.startswith("/")
-        or any(part in ("", ".", "..") for part in parts[:-1])
-        or "\\" in d
-    ):
-        raise ValueError(f"FAIL_CLOSED: bad @allow directory {raw!r} in {path} (need a relative folder ending in /)")
-    return d
+def parse_rule_line(line: str, path: Path) -> tuple[str, tuple[str, ...]]:
+    """Split a blocklist line into its pattern text and allowed directories."""
+    if "@allow" not in line:
+        return line, ()
+    parts = ALLOW_SPLIT.split(line)
+    pattern, dirs = parts[0].strip(), parts[1:]
+    if not pattern or "@allow" in pattern or not dirs:
+        raise ValueError(f"FAIL_CLOSED: malformed @allow line in {path}: {line!r} (need '<pattern> @allow <dir>/')")
+    for d in dirs:
+        if not ALLOW_DIR.fullmatch(d) or any(seg in (".", "..") for seg in d.split("/")):
+            raise ValueError(f"FAIL_CLOSED: bad @allow directory {d!r} in {path} (need one relative folder ending in /)")
+    return pattern, tuple(dirs)
 
 
 def load_blocklist(path: Path) -> list[Rule]:
@@ -49,21 +54,15 @@ def load_blocklist(path: Path) -> list[Rule]:
         line = raw.strip()
         if not line or line.startswith("#"):
             continue
-        allows: list[str] = []
-        if line.endswith(" @allow") or line == "@allow":
-            raise ValueError(f"FAIL_CLOSED: @allow with no directory in {path}")
-        if ALLOW_MARK in line:
-            line, _, rest = line.partition(ALLOW_MARK)
-            line = line.strip()
-            for clause in rest.split(ALLOW_MARK):
-                allows.append(parse_allow_dir(clause, path))
-        if not line or line == "@allow":
-            raise ValueError(f"FAIL_CLOSED: @allow with no pattern in {path}")
-        if line.startswith("regex:"):
-            pat = line[6:].strip()
-            rules.append((f"BLOCKLIST:{pat}", re.compile(pat, re.IGNORECASE), tuple(allows)))
-        else:
-            rules.append((f"BLOCKLIST:{line}", re.compile(rf"\b{re.escape(line)}\b", re.IGNORECASE), tuple(allows)))
+        line, allows = parse_rule_line(line, path)
+        try:
+            if line.startswith("regex:"):
+                pat = line[6:].strip()
+                rules.append((f"BLOCKLIST:{pat}", re.compile(pat, re.IGNORECASE), allows))
+            else:
+                rules.append((f"BLOCKLIST:{line}", re.compile(rf"\b{re.escape(line)}\b", re.IGNORECASE), allows))
+        except re.error as exc:
+            raise ValueError(f"FAIL_CLOSED: bad regex in {path}: {line!r} ({exc})") from exc
     if not rules:
         raise ValueError(f"FAIL_CLOSED: blocklist is empty: {path}")
     return rules
@@ -100,22 +99,36 @@ def unquote_c(token: str) -> Optional[str]:
     i = 0
     while i < len(body):
         ch = body[i]
+        if ch == '"':
+            return None
         if ch != "\\":
             out.extend(ch.encode("utf-8"))
             i += 1
             continue
-        if i + 1 >= len(body):
-            return None
-        nxt = body[i + 1]
-        if nxt in _C_ESCAPES:
+        nxt = body[i + 1:i + 2]
+        octal = body[i + 1:i + 4]
+        if nxt and nxt in _C_ESCAPES:
             out.append(_C_ESCAPES[nxt])
             i += 2
-        elif body[i + 1:i + 4].isdigit() and len(body[i + 1:i + 4]) == 3:
-            out.append(int(body[i + 1:i + 4], 8) & 0xFF)
+        elif len(octal) == 3 and all(c in "01234567" for c in octal):
+            out.append(int(octal, 8) & 0xFF)
             i += 4
         else:
             return None
     return out.decode("utf-8", errors="replace")
+
+
+def _quoted_token(text: str) -> Optional[int]:
+    """Index just past the closing quote of the C-quoted token text starts with."""
+    i = 1
+    while i < len(text):
+        if text[i] == "\\":
+            i += 2
+            continue
+        if text[i] == '"':
+            return i + 1
+        i += 1
+    return None
 
 
 def strip_prefix(path: str, prefix: str) -> Optional[str]:
@@ -123,19 +136,20 @@ def strip_prefix(path: str, prefix: str) -> Optional[str]:
 
 
 def path_from_diff_git(rest: str) -> Optional[str]:
-    """Path from `diff --git a/X b/X` (renames are off, so both sides match)."""
+    """Path from `diff --git a/X b/X`; None unless both sides name the same X.
+
+    Renames are off, so a well-formed header always names one path twice;
+    anything else is left unexcused.
+    """
     if rest.startswith('"'):
-        end = 1
-        while end < len(rest):
-            if rest[end] == "\\":
-                end += 2
-                continue
-            if rest[end] == '"':
-                break
-            end += 1
-        second = rest[end + 2:]
-        b_side = unquote_c(second) if second.startswith('"') else second
-        return strip_prefix(b_side, "b/") if b_side else None
+        end = _quoted_token(rest)
+        if end is None or rest[end:end + 1] != " ":
+            return None
+        a_side, b_side = unquote_c(rest[:end]), unquote_c(rest[end + 1:])
+        if a_side is None or b_side is None:
+            return None
+        a_path, b_path = strip_prefix(a_side, "a/"), strip_prefix(b_side, "b/")
+        return a_path if a_path is not None and a_path == b_path else None
     if len(rest) % 2 == 0:
         return None
     n = (len(rest) - 5) // 2
@@ -145,19 +159,12 @@ def path_from_diff_git(rest: str) -> Optional[str]:
     return a_side[2:]
 
 
-def path_from_marker(rest: str, prefix: str) -> Optional[str]:
-    """Path from a `--- a/X` or `+++ b/X` line; None for /dev/null."""
-    rest = rest.rstrip("\t")
-    if rest == "/dev/null":
-        return None
-    if rest.startswith('"'):
-        decoded = unquote_c(rest)
-        return strip_prefix(decoded, prefix) if decoded else None
-    return strip_prefix(rest, prefix)
-
-
+# Every option that changes the shape of the output is pinned, so a user's git
+# config (log.diffMerges, diff.noprefix, color.ui, diff.renames, diff.submodule,
+# textconv drivers, format.pretty, log.showSignature) cannot change what is parsed.
 GIT_HISTORY_CMD = [
-    "log", "--all", "-p", "-m", "--no-renames", "--text", "--no-color", "--no-ext-diff",
+    "log", "--all", "-p", "--diff-merges=separate", "--no-renames", "--text", "--no-textconv",
+    "--no-color", "--no-ext-diff", "--submodule=short", "--no-show-signature", "--encoding=UTF-8",
     "--pretty=medium", "--src-prefix=a/", "--dst-prefix=b/",
 ]
 
@@ -165,27 +172,22 @@ GIT_HISTORY_CMD = [
 def scan_git_history(text: str, patterns: list[Rule]) -> list[str]:
     """Scan `git log` output, judging each diff line by the file it belongs to.
 
-    The path is set at each `diff --git` header (refined by its ---/+++ lines)
-    and reset to none at each `commit` line, so message and author lines are
-    never excused.
+    Lines are split on LF only, as git writes them: a bare CR or other Unicode
+    line break inside committed content must not start a line the parser reads
+    as a header. The path is set at each `diff --git` header whose two sides
+    agree, cleared at any other `diff ` header, and cleared at each `commit`
+    line, so message and author lines are never excused.
     """
     hits: list[str] = []
     path: Optional[str] = None
-    in_header = False
-    minus_path: Optional[str] = None
-    for line_no, line in enumerate(text.splitlines(), 1):
+    lines = text.split("\n")
+    if lines and lines[-1] == "":
+        lines.pop()
+    for line_no, line in enumerate(lines, 1):
         if line.startswith("commit "):
-            path, in_header = None, False
-        elif line.startswith("diff --git "):
-            path, in_header, minus_path = path_from_diff_git(line[len("diff --git "):]), True, None
-        elif in_header and line.startswith("--- "):
-            minus_path = path_from_marker(line[4:], "a/")
-            path = minus_path or path
-        elif in_header and line.startswith("+++ "):
-            plus_path = path_from_marker(line[4:], "b/")
-            path = plus_path or minus_path or path
-        elif in_header and line.startswith("@@"):
-            in_header = False
+            path = None
+        elif line.startswith("diff "):
+            path = path_from_diff_git(line[len("diff --git "):]) if line.startswith("diff --git ") else None
         label = f"git-history:{line_no}" + (f" ({path})" if path else "")
         hits.extend(scan_line(label, line, path, patterns))
     return hits
@@ -206,10 +208,10 @@ def iter_repo_files(root: Path) -> list[Path]:
     return files
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: Optional[list[str]] = None) -> int:
     parser = argparse.ArgumentParser(description="Scan repository and optional git history for leaks.")
     parser.add_argument("--blocklist", help="External blocklist file (fails closed if missing/empty).")
-    parser.add_argument("--git-history", action="store_true", help="Also scan git log --all -p -m --no-renames --text.")
+    parser.add_argument("--git-history", action="store_true", help="Also scan full history: git log --all -p --diff-merges=separate --no-renames --text.")
     parser.add_argument("--root", default=".", help="Repository root directory.")
     args = parser.parse_args(argv)
 
@@ -229,14 +231,14 @@ def main(argv: list[str] | None = None) -> int:
         hits.extend(scan_text(rel, text, patterns, rel_path=rel))
 
     if args.git_history and (root / ".git").exists():
-        proc = subprocess.run(
-            ["git", "-C", str(root), *GIT_HISTORY_CMD],
-            capture_output=True, text=True, encoding="utf-8", errors="replace",
-        )
+        # Bytes, decoded here: text mode's universal newlines would turn a bare
+        # CR inside committed content into a line break the parser trusts.
+        proc = subprocess.run(["git", "-C", str(root), *GIT_HISTORY_CMD], capture_output=True)
         if proc.returncode != 0:
-            print(f"FAIL_CLOSED: git log failed ({proc.returncode}): {proc.stderr.strip()}", file=sys.stderr)
+            err = proc.stderr.decode("utf-8", errors="replace").strip()
+            print(f"FAIL_CLOSED: git log failed ({proc.returncode}): {err}", file=sys.stderr)
             return 2
-        hits.extend(scan_git_history(proc.stdout, patterns))
+        hits.extend(scan_git_history(proc.stdout.decode("utf-8", errors="replace"), patterns))
 
     if hits:
         print(f"LEAK_SCRUB_FAIL: {len(hits)} hit(s):")

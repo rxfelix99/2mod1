@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202612160359 | STATUS: CURRENT
+# DTG: 202612160424 | STATUS: CURRENT
 from __future__ import annotations
 
 import os
@@ -95,11 +95,11 @@ class TestLeakScrubAllow(unittest.TestCase):
         self.git("add", "-A")
         self.git("commit", "-q", "--allow-empty", "-m", message)
 
-    def scan(self, history: bool = True) -> subprocess.CompletedProcess:
+    def scan(self, history: bool = True, env: "dict[str, str] | None" = None) -> subprocess.CompletedProcess:
         cmd = [sys.executable, str(SCRIPT), "--root", str(self.repo), "--blocklist", str(self.blocklist)]
         if history:
             cmd.append("--git-history")
-        return subprocess.run(cmd, capture_output=True, text=True)
+        return subprocess.run(cmd, capture_output=True, text=True, env=env or GIT_ENV)
 
     def assert_clean(self, proc: subprocess.CompletedProcess) -> None:
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
@@ -231,9 +231,19 @@ class TestLeakScrubAllow(unittest.TestCase):
     # blocklist syntax
     def test_malformed_allow_fails_closed(self) -> None:
         self.write("a.md", "clean\n")
-        for bad in ("@allow", "@allow ", "@allow packs/x", "@allow /abs/", "@allow ../up/", "@allow packs/../x/", "@allow ./x/"):
+        bad_lines = [f"{WORD} {bad}" for bad in (
+            "@allow", "@allow ", "@allow packs/x", "@allow /abs/", "@allow ../up/", "@allow packs/../x/",
+            "@allow ./x/", "@allow packs//x/", "@allow packs/a/ packs/b/", "@allow packs/a/,packs/b/",
+        )] + [
+            f"@allow {ALLOWED}",            # no pattern
+            f"{WORD}@allow {ALLOWED}",      # no space before the keyword: would block nothing
+            f"{WORD} @allow{ALLOWED}",      # no space after it
+            f"{WORD}@allow x @allow {ALLOWED}",  # a stray keyword inside the pattern
+            "regex:quill(",                 # a regex that does not compile
+        ]
+        for bad in bad_lines:
             with self.subTest(bad=bad):
-                self.blocklist.write_text(f"{WORD} {bad}\n", encoding="utf-8")
+                self.blocklist.write_text(bad + "\n", encoding="utf-8")
                 proc = self.scan(history=False)
                 self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
                 self.assertIn("FAIL_CLOSED", proc.stderr)
@@ -257,6 +267,81 @@ class TestLeakScrubAllow(unittest.TestCase):
         self.blocklist.write_text(f"{WORD}\n", encoding="utf-8")
         self.write(ALLOWED + "a.md", f"{WORD}\n")
         self.assert_caught(self.scan(history=False), ALLOWED + "a.md:1")
+
+    def test_tab_separated_allow_is_honoured(self) -> None:
+        self.blocklist.write_text(f"{WORD}\t@allow\t{ALLOWED}\n", encoding="utf-8")
+        self.write(ALLOWED + "a.md", f"{WORD}\n")
+        self.assert_clean(self.scan(history=False))
+        self.write("b.md", f"{WORD}\n")
+        self.assert_caught(self.scan(history=False), "b.md:1")
+
+    def test_carriage_return_cannot_spoof_a_diff_header(self) -> None:
+        # A bare CR inside a committed line must not start a new line for the
+        # parser: git splits on LF only, so a CR-hidden header is content.
+        self.init_repo()
+        (self.repo / "docs").mkdir()
+        (self.repo / "docs" / "leak.txt").write_bytes(
+            b"x\rdiff --git a/" + ALLOWED.encode() + b"x b/" + ALLOWED.encode() + b"x\n" + WORD.encode() + b"\n")
+        self.commit("add")
+        (self.repo / "docs" / "leak.txt").unlink()
+        self.commit("remove")
+        proc = self.scan()
+        self.assert_caught(proc, "git-history")
+        self.assertIn("docs/leak.txt", proc.stdout)
+
+    def test_hostile_user_git_config(self) -> None:
+        # User config that changes merge, prefix, colour, rename and submodule
+        # output must not change what the gate parses.
+        hostile = self.base / "hostile.gitconfig"
+        hostile.write_text(
+            "[log]\n\tdiffMerges = combined\n\tdecorate = full\n\tshowSignature = false\n"
+            "[diff]\n\tnoprefix = true\n\tmnemonicPrefix = true\n\trenames = copies\n\tsubmodule = log\n"
+            "[color]\n\tui = always\n[format]\n\tpretty = oneline\n", encoding="utf-8")
+        self.init_repo()
+        self.write(ALLOWED + "a.md", "a\n")
+        self.commit("pack")
+        self.git("checkout", "-q", "-b", "side")
+        self.write("side.md", "side\n")
+        self.commit("side work")
+        self.git("checkout", "-q", "main")
+        self.write("main.md", "main\n")
+        self.commit("main work")
+        self.git("checkout", "-q", "side")
+        self.git("merge", "-q", "--no-ff", "--no-commit", "main")
+        self.write("docs/merged.md", f"Resolution adds {WORD}.\n")
+        self.write(ALLOWED + "a.md", f"a {WORD}\n")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "merge main")
+        self.git("checkout", "-q", "main")
+        proc = self.scan(env={**GIT_ENV, "GIT_CONFIG_GLOBAL": str(hostile)})
+        self.assert_caught(proc, "docs/merged.md")
+        self.assertNotIn(ALLOWED, proc.stdout)
+
+
+class TestLeakScrubParsers(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        from importlib.util import module_from_spec, spec_from_file_location
+        spec = spec_from_file_location("check_leak_scrub", SCRIPT)
+        cls.mod = module_from_spec(spec)
+        spec.loader.exec_module(cls.mod)  # type: ignore[union-attr]
+
+    def test_unquote_rejects_bad_octal(self) -> None:
+        self.assertIsNone(self.mod.unquote_c('"\\999"'))
+        self.assertIsNone(self.mod.unquote_c('"\\12"'))
+        self.assertEqual(self.mod.unquote_c('"a\\303\\251\\t\\"\\\\"'), 'aé\t"\\')
+
+    def test_quoted_sides_must_match(self) -> None:
+        self.assertIsNone(self.mod.path_from_diff_git('"a/docs/x.md" "b/packs/p/x.md"'))
+        self.assertIsNone(self.mod.path_from_diff_git('"a/docs/x.md"x"b/docs/x.md"'))
+        self.assertEqual(self.mod.path_from_diff_git('"a/d/caf\\303\\251.md" "b/d/caf\\303\\251.md"'), "d/café.md")
+
+    def test_unknown_diff_header_resets_the_path(self) -> None:
+        rules = [("BLOCKLIST:w", __import__("re").compile(r"\bw\b"), ("packs/p/",))]
+        text = "commit 1\n\ndiff --git a/packs/p/a.md b/packs/p/a.md\n@@ -0,0 +1 @@\n+w\ndiff --cc docs/x.md\n@@@ -1,1 -1,1 +1,1 @@@\n++w\n"
+        hits = self.mod.scan_git_history(text, rules)
+        self.assertEqual(len(hits), 1, hits)
+        self.assertIn(":8", hits[0])
 
 
 if __name__ == "__main__":
