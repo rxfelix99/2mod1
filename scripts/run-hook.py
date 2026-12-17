@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202612111504 | STATUS: CURRENT
+# DTG: 202612171527 | STATUS: CURRENT
 from __future__ import annotations
 
 import argparse
@@ -89,6 +89,7 @@ def main(argv: list[str] | None = None) -> int:
         "session_start": [
             [sys.executable, str(root / "scripts" / "watch.py"), "--status"],
             [sys.executable, str(root / "scripts" / "check-quota.py"), "--status"],
+            [sys.executable, str(root / "scripts" / "check-update.py")],
         ],
         "user_prompt_submit": [
             [sys.executable, str(root / "scripts" / "check-dtg-stamps.py")],

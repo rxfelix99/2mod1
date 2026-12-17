@@ -1,4 +1,4 @@
-<!-- DTG: 202612171518 -->
+<!-- DTG: 202612171527 -->
 # 2mod1
 
 > **Lay Down the Law.**
@@ -61,7 +61,7 @@ python3 scripts/setup-2mod1.py --mode 1mod --harness claude
 python3 scripts/verify-install.py
 ```
 
-Git then prints a long note that you are in "detached HEAD" state. That is expected when you clone a release tag; nothing is wrong. To upgrade later, run `git pull --ff-only origin main` inside `2mod1`.
+Git then prints a long note that you are in "detached HEAD" state. That is expected when you clone a release tag; nothing is wrong. To upgrade later, run `git pull --ff-only origin main` inside `2mod1`; once a week a session start checks GitHub for a newer release and tells you (see [Chapter 2.6](docs/operations/02_installation_and_setup.md)).
 
 For 2-model mode, also install the Antigravity CLI (`curl -fsSL https://antigravity.google/cli/install.sh | bash`), then:
 
@@ -89,7 +89,7 @@ Optional packs in [`packs/`](packs/) add domain tools (for example, `mac-posture
 
 Borland's Turbo C manuals split cleanly into Operations and Reference. This repository keeps the same two-volume layout:
 - **[Volume I — Operations Manual](docs/operations/README.md):** What `2mod1` does, the Habitation Thesis, architecture, macOS setup, connecting `claude` and `agy`, `UC1`–`UC7` walkthroughs, and self-interrogation prompts.
-- **[Volume II — Reference Manual](docs/reference/README.md):** Glossary, byte ceilings and writer authority, `2mod1.toml` keys, all 17 command-line interface (CLI) scripts, 8 canonical skills, overlay hook contracts, and version-pinned transcript schemas.
+- **[Volume II — Reference Manual](docs/reference/README.md):** Glossary, byte ceilings and writer authority, `2mod1.toml` keys, all 18 command-line interface (CLI) scripts, 8 canonical skills, overlay hook contracts, and version-pinned transcript schemas.
 
 ---
 
@@ -106,7 +106,7 @@ Borland's Turbo C manuals split cleanly into Operations and Reference. This repo
 | `projects/` | Git-native Markdown project store (`_README`, `_plan`, `_sbs`, `_log`) |
 | `reviews/` | Shared read-only Executive Peer Review contract |
 | `overlay.example/` | Generic zero-PII example overlay demonstrating `UC7` |
-| `scripts/` | 17 verb-noun hyphenated Python 3.9+ stdlib CLI tools |
+| `scripts/` | 18 verb-noun hyphenated Python 3.9+ stdlib CLI tools |
 | `docs/operations/` | **Volume I — Operations Manual** (motivation, install, harnesses, `UC1`–`UC7`, next steps) |
 | `docs/reference/` | **Volume II — Reference Manual** (glossary, rules, config, CLI, skills, hooks, pins) |
 | `tests/` | Automated `pytest` / `unittest` suite and synthetic fixtures |

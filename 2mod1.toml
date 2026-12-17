@@ -1,4 +1,4 @@
-# DTG: 202612171518
+# DTG: 202612171527
 [workspace]
 name = "2mod1"
 mode = "1mod"                      # "1mod" (one existing plan, single exec) or "2mod" (both existing plans, dual-exec watch); no 2mod1 subscription
@@ -79,6 +79,11 @@ block_unbounded_search = true      # Deny recursive grep/rg/find over /, /Volume
 block_zsh_traps = true             # Deny a PIPESTATUS expansion and a multi-word $VAR run as a command (zsh fails both silently)
 unbounded_search_roots = []        # Extra roots to guard the same way (e.g. a large data directory)
 index_method_read_gate = true      # Refuse the first changing call of a session until memory_dir/INDEX_method.md is read in full
+
+[updates]
+check = true                       # Once per interval, one `git ls-remote --tags` asks the remote for a newer release; advisory only
+interval_days = 7                  # Days between asks (cached in .2mod1/update_check.json)
+remote = "origin"                  # Git remote to ask
 
 [versions]
 claude_code = "2.1.347"
