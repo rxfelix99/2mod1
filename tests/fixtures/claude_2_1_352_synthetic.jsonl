@@ -1,0 +1,5 @@
+{"type": "api-request-route", "provider": "anthropic", "credential": "login", "sessionId": "s1"}
+{"type": "data-flow-records", "v": 1, "sessionId": "s1", "records": []}
+{"type": "user", "isSidechain": false, "cwd": "/workspace/sample", "message": {"content": "Check the update notice."}}
+{"type": "tools-used", "tools": ["Bash"], "sessionId": "s1"}
+{"type": "assistant", "isSidechain": false, "cwd": "/workspace/sample", "message": {"content": [{"type": "text", "text": "No notice."}]}}

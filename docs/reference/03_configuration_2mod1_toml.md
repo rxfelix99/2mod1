@@ -1,4 +1,4 @@
-<!-- DTG: 202612171527 -->
+<!-- DTG: 202612171556 -->
 # Section 3 — Configuration (`2mod1.toml` and `2mod1.overlay.toml`)
 
 `scripts/lib/config.py` loads `2mod1.toml` and deep-merges `<overlay_root>/2mod1.overlay.toml` if present (`$TWOMOD1_OVERLAY` overrides `[workspace] overlay_root`). Python `3.11+` uses standard-library `tomllib`; Python `3.9`–`3.10` uses the built-in `_fallback_toml_loads` parser verified for parity in `tests/test_config_and_watch.py`.
@@ -34,6 +34,6 @@
 | `hard_stops.index_method_read_gate` | bool | `true` | `check-hard-stops.py` (refuses the session's first changing call until `memory_dir/INDEX_method.md` is read in full; `date` and `git status` pass) |
 | `caps.record_shape_big_bytes` / `record_current_max_bytes` | int | `20000` / `3000` | `check-memory-banks.py` (record-shape warning) |
 | `updates.check` / `interval_days` / `remote` | bool / int / string | `true` / `7` / `"origin"` | `check-update.py` (session-start release-tag check; `check = false` makes no network call) |
-| `versions.claude_code` | string | `"2.1.347"` | Docs and schema pins |
+| `versions.claude_code` | string | `"2.1.352"` | Docs and schema pins |
 | `versions.antigravity_cli` | string | `"1.6.0"` | Docs and schema pins |
 | `versions.python_min` / `sqlite_min` | string | `"3.9"` / `"3.35"` | Prerequisites |

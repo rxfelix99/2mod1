@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202612171518 | STATUS: CURRENT
+# DTG: 202612171556 | STATUS: CURRENT
 from __future__ import annotations
 
 import argparse
@@ -92,6 +92,9 @@ def parse_transcript_file(
             "ai-title",
             "cost-state",
             "atis-latch",
+            "api-request-route",
+            "data-flow-records",
+            "tools-used",
         }:
             detected_schema = "claude"
             rtype = obj["type"]

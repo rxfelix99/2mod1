@@ -1,8 +1,8 @@
-<!-- DTG: 202612171518 -->
+<!-- DTG: 202612171556 -->
 # Section 7 — Version Pins, Transcript Schemas, and Clean-VM Baseline
 
 ## 7.1 Pinned Tool Versions (`2mod1.toml` `[versions]`)
-- **Claude Code CLI (`claude`):** `2.1.347` on a clean-VM fresh install (`2.1.345` for `v0.7.x`; `2.1.332` verified in `S3.1`; `2.1.304` baseline schema)
+- **Claude Code CLI (`claude`):** `2.1.352` (maintainer-tested before release; see 7.5) (`2.1.347` on the previous clean-VM fresh install; `2.1.345` for `v0.7.x`; `2.1.332` verified in `S3.1`; `2.1.304` baseline schema)
 - **Google Antigravity CLI (`agy`):** `1.6.0` (maintainer-tested before release; see 7.5) (`1.5.30` on the clean-VM fresh install; `1.5.29` for `v0.7.x`; `1.5.24` for `v0.3.0`; `1.5.17` verified in `S3.1`; `1.5.11` baseline schema)
 - **Git:** `2.54.0` (Xcode Command Line Tools (CLT))
 - **Python:** `3.9+` (verified on stock macOS `3.9.6` and Homebrew `3.15.1`)
@@ -13,7 +13,7 @@
 - **Antigravity (`exec_a`):** `agy --mode plan --settings '<deny list>' --model <model> -p "<prompt>"` *(flags first, `-p` last; the deny list refuses every tool namespace, MCP included; defaults to `gemini-4-hydrogen-high` via `agents.exec_a_peer_review_model`)*
 
 ## 7.3 Pinned `P1`–`P7` Transcript Schemas (`scripts/extract-personality.py`)
-- **Claude Code (`2.1.304` / `2.1.330`):** JSON Lines (JSONL) with `type` (`user`, `assistant`, `api-request-blob`, `api-request`, `api-request-shape`, `attachment`, `queue-operation`, `file-history-snapshot`, `last-prompt`, `ai-title`, `cost-state`, `atis-latch`), `cwd`, `isSidechain`, `promptSource`/`turnOrigin`, `message.content`. Extractor keeps `user`/`assistant` where `isSidechain == false`, `cwd` matches workspace, and `isMeta`/`sourceToolUseID`/`toolUseResult` are absent; drops `api-request-blob`, `tool_result`, and `<system-reminder>` blocks.
+- **Claude Code (`2.1.304` / `2.1.330` / `2.1.347` / `2.1.352`):** JSON Lines (JSONL) with `type` (`user`, `assistant`, `api-request-blob`, `api-request`, `api-request-shape`, `attachment`, `queue-operation`, `file-history-snapshot`, `last-prompt`, `ai-title`, `cost-state`, `atis-latch`, and from `2.1.347` `api-request-route`, `data-flow-records`, `tools-used`), `cwd`, `isSidechain`, `promptSource`/`turnOrigin`, `message.content`. Extractor keeps `user`/`assistant` where `isSidechain == false`, `cwd` matches workspace, and `isMeta`/`sourceToolUseID`/`toolUseResult` are absent; drops `api-request-blob`, `tool_result`, and `<system-reminder>` blocks.
 - **Antigravity (`1.5.11` / `1.5.14`):** JSONL (`transcript_full.jsonl`) with `step_index`, `source` (`USER_EXPLICIT`, `MODEL`), `type` (`USER_INPUT`, `PLANNER_RESPONSE`), `content`. **No `workspace` field exists in JSONL**; extractor fails closed (`rc=2`) unless the path is listed in `[personality] transcript_paths` or `--confirm-workspace <name>` is passed. Unknown schemas fail closed (`rc=3`).
 
 ## 7.4 Clean-VM Verification Baseline (`S3.1`)
@@ -26,3 +26,5 @@ Verified inside a clean Tart `2.42.0` `macos-golden-gate-vanilla:latest` virtual
 You never test a new `claude` or `agy` release for `2mod1`; the maintainers do, and ship the result in a `2mod1` update (`git pull --ff-only origin main`). The pins above name the versions we tested. If your installed version is newer than a pin, nothing is wrong: update `2mod1` when the next release lands.
 
 `agy 1.6.0`, checked by the maintainers on 2026-12-17: `agy --mode plan -p` loads all six sentinels in a `2mod1` workspace; the `--settings` deny list in `scripts/peer-review.py` refuses a file read that the same call without it performs (control run); the peer-review model `gemini-4-hydrogen-high` resolves. Not yet re-measured on `1.6.0`: the live `agy` hook contract and the `P1`–`P7` transcript schema; their unit tests pass against fixtures from earlier versions.
+
+`claude 2.1.352`, checked by the maintainers on 2026-12-17 in a clean throwaway VM, side by side with `2.1.347` (same battery, same workspace, both binaries run by path with auto-update off): both loaded all six sentinels under `claude -p --tools "" --permission-mode plan`; both ran an allowed Bash call and refused the banned-pattern call and a write to `overlay/WATCH.md` through the `PreToolUse` hook; both delivered the `SessionStart` lines (watch status and the update notice) to the model; a `--tools ""` reviewer ran no command. No difference between the two versions. The same run found a defect that predates `2.1.352`: both versions write `api-request-route`, `data-flow-records` and `tools-used` transcript records that `extract-personality.py` rejected as `SCHEMA_MISMATCH` (every transcript failed closed); they are now skipped, and a genuinely unknown record type still fails closed. Not measured: a `claude` interactive session, and the headless `claude` peer reviewer end to end (`peer-review.py` against a real `claude` review).

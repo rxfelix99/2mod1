@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202611211146 | STATUS: CURRENT
+# DTG: 202612171556 | STATUS: CURRENT
 from __future__ import annotations
 
 import json
@@ -45,6 +45,29 @@ class TestPersonalityP1P7(unittest.TestCase):
         self.assertEqual(data["assistant_turns"], 1)
         self.assertEqual(data["turns"][0]["text"], "Verify the watch state.")
         self.assertEqual(data["turns"][1]["text"], "Watch state is Solon.")
+
+    def _extract(self, fx: Path):
+        return subprocess.run(
+            [sys.executable, str(REPO_ROOT / "scripts" / "extract-personality.py"), "--agent", "exec_b",
+             "--transcript", str(fx), "--allow-any-cwd", "--json"],
+            cwd=str(REPO_ROOT), capture_output=True, text=True)
+
+    def test_claude_2_1_347_and_2_1_352_metadata_records_are_skipped(self) -> None:
+        """api-request-route, data-flow-records and tools-used carry no conversation text; a fresh install wrote them
+        and the extractor failed closed on every transcript (clean-VM test, claude 2.1.347 and 2.1.352)."""
+        proc = self._extract(REPO_ROOT / "tests" / "fixtures" / "claude_2_1_352_synthetic.jsonl")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        data = json.loads(proc.stdout)
+        self.assertEqual([t["text"] for t in data["turns"]], ["Check the update notice.", "No notice."])
+
+    def test_an_unknown_record_type_still_fails_closed(self) -> None:
+        import tempfile
+        with tempfile.TemporaryDirectory() as td:
+            fx = Path(td) / "t.jsonl"
+            fx.write_text('{"type": "brand-new-kind", "message": {"content": "x"}, "isSidechain": false}\n', encoding="utf-8")
+            proc = self._extract(fx)
+        self.assertEqual(proc.returncode, 3, proc.stderr)
+        self.assertIn("SCHEMA_MISMATCH", proc.stderr)
 
     def test_agy_synthetic_requires_workspace_confirm(self) -> None:
         fx = REPO_ROOT / "tests" / "fixtures" / "agy_1_5_11_synthetic.jsonl"
