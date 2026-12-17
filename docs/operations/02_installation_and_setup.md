@@ -1,4 +1,4 @@
-<!-- DTG: 202612171527 -->
+<!-- DTG: 202612171533 -->
 # Chapter 2 — Installation and Setup
 
 ## 2.1 Prerequisites on a Standard Mac
@@ -64,7 +64,7 @@ python3 scripts/verify-install.py
 ```
 When upstream adds scripts or updates law, `git pull --ff-only` updates the skeleton cleanly without touching `overlay/`.
 
-**Update notice.** At session start, at most once every 7 days, `scripts/check-update.py` asks the remote you cloned from (`origin`, GitHub) for its release tags with one `git ls-remote --tags` call. If a newer `vMAJOR.MINOR.PATCH` exists, your agent tells you once and names the upgrade commands above. Nothing is downloaded or changed. The call reveals your IP address to GitHub, as any `git pull` does. Offline, or on any error, it stays silent. To turn it off, set `[updates] check = false` in `2mod1.toml`; to change the cadence, set `interval_days`.
+**Update notice.** At session start, at most once every 7 days, `scripts/check-update.py` asks the remote you cloned from (`origin`, GitHub) for its release tags with one `git ls-remote --tags` call. If a newer `vMAJOR.MINOR.PATCH` exists, your agent tells you once and names the upgrade commands above. Nothing is downloaded or changed. The call sends GitHub the same thing any `git clone` or `git pull` does: a request for the repository's public tag list from your network address. No account, workspace content or version data is sent. (If you cloned over SSH with your GitHub key, GitHub also sees that account, as it does for every `git pull`.) Offline, or on any error, it stays silent. To turn it off, set `[updates] check = false` in `2mod1.toml`; to change the cadence, set `interval_days`.
 
 ## 2.7 Versioning Your Own Law and Skills
 `overlay/` is git-ignored by the skeleton, so your own law, skills, hooks and scripts have no history unless you give them one. To version them:
