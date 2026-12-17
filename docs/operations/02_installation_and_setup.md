@@ -1,4 +1,4 @@
-<!-- DTG: 202612171533 -->
+<!-- DTG: 202612171537 -->
 # Chapter 2 — Installation and Setup
 
 ## 2.1 Prerequisites on a Standard Mac
@@ -64,7 +64,7 @@ python3 scripts/verify-install.py
 ```
 When upstream adds scripts or updates law, `git pull --ff-only` updates the skeleton cleanly without touching `overlay/`.
 
-**Update notice.** At session start, at most once every 7 days, `scripts/check-update.py` asks the remote you cloned from (`origin`, GitHub) for its release tags with one `git ls-remote --tags` call. If a newer `vMAJOR.MINOR.PATCH` exists, your agent tells you once and names the upgrade commands above. Nothing is downloaded or changed. The call sends GitHub the same thing any `git clone` or `git pull` does: a request for the repository's public tag list from your network address. No account, workspace content or version data is sent. (If you cloned over SSH with your GitHub key, GitHub also sees that account, as it does for every `git pull`.) Offline, or on any error, it stays silent. To turn it off, set `[updates] check = false` in `2mod1.toml`; to change the cadence, set `interval_days`.
+**Update notice.** At session start, at most once every 7 days, `scripts/check-update.py` asks the remote you cloned from (`origin`, GitHub) for its release tags with one `git ls-remote --tags` call (5-second limit). If a newer `vMAJOR.MINOR.PATCH` exists, your agent tells you in one line and names the upgrade commands above; the notice returns at each session start until you upgrade or turn the check off. Nothing is downloaded or changed except one small file, `.2mod1/update_check.json` (git-ignored), that remembers when it last asked and the newest tag it saw. Offline, or on any error, it asks nothing new and stays silent, or repeats the last notice from that file. On the public HTTPS address the request is the same anonymous one a `git clone` makes: GitHub sees your network address and a request for the tag list, and no workspace content or version data is sent. If you cloned over SSH, or your git is set up to send GitHub credentials, GitHub also sees that account, as it does for every `git pull`. To turn it off, set `[updates] check = false` in `2mod1.toml`; to change the cadence, set `interval_days`.
 
 ## 2.7 Versioning Your Own Law and Skills
 `overlay/` is git-ignored by the skeleton, so your own law, skills, hooks and scripts have no history unless you give them one. To version them:

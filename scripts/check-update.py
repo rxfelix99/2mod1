@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202612171526 | STATUS: CURRENT
+# DTG: 202612171537 | STATUS: CURRENT
 """Advisory update check: once per interval, ask the remote you cloned from for its release tags.
 
 Silent when up to date, offline, disabled or unsure; never exits non-zero; changes nothing but one small
@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import signal
 import subprocess
 import sys
 import time
@@ -18,7 +19,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-TAG_RE = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
+TAG_RE = re.compile(r"^v(\d+)\.(\d+)\.(\d+)\Z", re.ASCII)
+REMOTE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*\Z", re.ASCII)
 LS_REMOTE_TIMEOUT_S = 5
 
 
@@ -27,19 +29,36 @@ def _ver(tag: str) -> tuple[int, int, int] | None:
     return (int(m.group(1)), int(m.group(2)), int(m.group(3))) if m else None
 
 
-def _git(root: Path, *args: str, timeout: int = LS_REMOTE_TIMEOUT_S) -> str | None:
-    env = dict(os.environ, GIT_TERMINAL_PROMPT="0", GIT_ASKPASS="/usr/bin/true", GIT_SSH_COMMAND="ssh -o BatchMode=yes")
+def _run(argv: list[str], timeout: float, env: dict | None = None) -> str | None:
+    """stdout of argv, or None on failure or timeout. The command runs in its own process group, so on a
+    timeout a transport helper (ssh, git-remote-https) that inherited the pipes is killed with it."""
     try:
-        proc = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True, timeout=timeout, env=env)
-    except (OSError, subprocess.SubprocessError):
+        proc = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, env=env,
+                                start_new_session=True)
+    except OSError:
         return None
-    return proc.stdout if proc.returncode == 0 else None
+    try:
+        out, _ = proc.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except OSError:
+            pass
+        proc.communicate()
+        return None
+    return out if proc.returncode == 0 else None
+
+
+def _git(root: Path, *args: str, timeout: float = LS_REMOTE_TIMEOUT_S) -> str | None:
+    env = dict(os.environ, GIT_TERMINAL_PROMPT="0", GIT_ASKPASS="/usr/bin/true", GIT_SSH_COMMAND="ssh -o BatchMode=yes")
+    return _run(["git", "-C", str(root), *args], timeout, env)
 
 
 def _current(root: Path) -> str | None:
-    out = _git(root, "describe", "--tags", "--abbrev=0", "--match", "v[0-9]*")
-    tag = out.strip() if out else ""
-    return tag if _ver(tag) else None
+    """Highest vX.Y.Z release tag reachable from HEAD (a pre-release or odd tag nearer HEAD cannot shadow it)."""
+    out = _git(root, "tag", "--merged", "HEAD", "--list", "v*")
+    versions = [t.strip() for t in (out or "").splitlines() if _ver(t.strip())]
+    return max(versions, key=lambda t: _ver(t)) if versions else None  # type: ignore[arg-type,return-value]
 
 
 def _latest_remote(root: Path, remote: str) -> str | None:
@@ -67,6 +86,8 @@ def check(root: Path, cfg: dict, now: float | None = None) -> str | None:
         if not upd.get("check", True):
             return None
         remote = str(upd.get("remote", "origin"))
+        if not REMOTE_RE.match(remote):  # a remote name, never an option or a free-text line for the agent's context
+            return None
         interval = float(upd.get("interval_days", 7)) * 86400
         now = time.time() if now is None else now
         current = _current(root)
@@ -77,8 +98,12 @@ def check(root: Path, cfg: dict, now: float | None = None) -> str | None:
             state = json.loads(state_path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             state = {}
-        latest = state.get("latest")
-        if now - float(state.get("checked", 0)) >= interval:
+        if not isinstance(state, dict):
+            state = {}
+        latest = state.get("latest") if isinstance(state.get("latest"), str) else None
+        checked = state.get("checked")
+        checked = float(checked) if isinstance(checked, (int, float)) and not isinstance(checked, bool) else 0.0
+        if now - checked >= interval:
             found = _latest_remote(root, remote)
             latest = found or latest  # a failed ask keeps the last known answer
             state_path.parent.mkdir(parents=True, exist_ok=True)
@@ -91,9 +116,9 @@ def check(root: Path, cfg: dict, now: float | None = None) -> str | None:
 
 
 def main() -> int:
-    from lib.config import load_config
-
     try:
+        from lib.config import load_config
+
         root, cfg, _ = load_config(Path(__file__).resolve().parents[1])
         msg = check(root, cfg)
         if msg:
