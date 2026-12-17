@@ -165,3 +165,47 @@ class ClonePinTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestNestedWorkspaceWarning(unittest.TestCase):
+    """Claude Code loads CLAUDE.md from every parent folder; a workspace cloned inside another project inherits its law."""
+
+    def test_parent_law_files_are_found_and_a_clean_parent_is_not(self) -> None:
+        verify = _load_script("verify-install.py", "verify_install_nested")
+        with tempfile.TemporaryDirectory() as td:
+            outer = Path(td) / "outer"
+            inner = outer / "work" / "2mod1"
+            inner.mkdir(parents=True)
+            self.assertEqual(verify.find_parent_law(inner), [])
+            (outer / "CLAUDE.md").write_text("# other project\n", encoding="utf-8")
+            (outer / "work" / ".claude").mkdir()
+            (outer / "work" / ".claude" / "CLAUDE.md").write_text("# nested\n", encoding="utf-8")
+            found = verify.find_parent_law(inner)
+            self.assertEqual(sorted(p.name for p in found), ["CLAUDE.md", "CLAUDE.md"])
+            self.assertEqual({str(p.parent) for p in found}, {str(outer.resolve()), str((outer / "work" / ".claude").resolve())})
+            (outer / "AGENTS.md").write_text("# other law\n", encoding="utf-8")
+            self.assertEqual(len(verify.find_parent_law(inner)), 3)
+
+    def test_home_global_claude_md_is_not_a_nesting_warning(self) -> None:
+        verify = _load_script("verify-install.py", "verify_install_home")
+        with tempfile.TemporaryDirectory() as td:
+            home = Path(td).resolve()
+            (home / ".claude").mkdir()
+            (home / ".claude" / "CLAUDE.md").write_text("# global\n", encoding="utf-8")
+            inner = home / "2mod1"
+            inner.mkdir()
+            old = os.environ.get("HOME")
+            os.environ["HOME"] = str(home)
+            try:
+                self.assertEqual(verify.find_parent_law(inner), [])
+            finally:
+                if old is None:
+                    del os.environ["HOME"]
+                else:
+                    os.environ["HOME"] = old
+
+    def test_report_carries_the_warning_without_failing(self) -> None:
+        verify = _load_script("verify-install.py", "verify_install_nested2")
+        report = verify.verify_workspace(REPO_ROOT)
+        self.assertIn("warnings", report)
+        self.assertIsInstance(report["warnings"], list)

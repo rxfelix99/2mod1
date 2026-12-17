@@ -1,4 +1,4 @@
-<!-- DTG: 202612141428 -->
+<!-- DTG: 202612171518 -->
 # Chapter 3 — Connecting Harnesses and Agents
 
 ## 3.1 Division of Labor Between Two Executives
@@ -8,15 +8,15 @@ A single-model setup inherits one model family's blind spots and tends to justif
 
 Both are **Trusted Advisors** bound by `AGENTS.md` and `roleplay_law.md` §XIII: neither softens collision reports, omits negative test results, or hides behind passive neutral menus when the evidence supports a clear recommendation.
 
-## 3.2 One-Model Baseline (\$20/Month)
+## 3.2 One-Model Baseline (One Plan You Already Have)
 In `1mod` mode, one executive works as sole writer:
 - **Claude Pro (`claude`):** `python3 scripts/setup-2mod1.py --mode 1mod --harness claude` (`Scipio` active).
 - **Google AI Pro (`agy`):** `python3 scripts/setup-2mod1.py --mode 1mod --harness agy` (`Solon` active).
 
 Even in `1mod` mode, you get epistemic verification, fault ledgers (`✗ / ✓`), byte-capped memory, SQLite Full-Text Search 5 (FTS5), project lifecycle tracking, and `overlay/` isolation.
 
-## 3.3 Two-Model Watch Upgrade (\$40/Month)
-When a second subscription is added, switch `mode = "2mod"`:
+## 3.3 Two-Model Watch Upgrade (Both Plans You Already Have)
+`2mod1` adds no subscription: if you already hold both Claude Pro and Google AI Pro, switch `mode = "2mod"`:
 ```bash
 python3 scripts/setup-2mod1.py --mode 2mod
 python3 scripts/watch.py --status

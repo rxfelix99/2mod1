@@ -1,18 +1,19 @@
-<!-- DTG: 202612141435 -->
+<!-- DTG: 202612171518 -->
 # Chapter 2 — Installation and Setup
 
 ## 2.1 Prerequisites on a Standard Mac
 On a standard macOS node (`macOS 13.0+`):
 - `git` (`2.30+`) and `python3` (`3.9+` with SQLite Full-Text Search 5 (FTS5) enabled; stock macOS `/usr/bin/python3` `3.9.6` via Xcode Command Line Tools (CLT) works with zero Homebrew packages).
 - At least one consumer command-line interface (CLI) harness:
-  - **Claude Code CLI** (`claude`, \$20/month Claude Pro; `curl -fsSL https://claude.ai/install.sh | bash`, ensure `~/.local/bin` is on `PATH`) for `Scipio` (`exec_b`), or
-  - **Google Antigravity CLI** (`agy`, \$20/month Google AI Pro; `curl -fsSL https://antigravity.google/cli/install.sh | bash` — `2mod1` scripts invoke the CLI directly; the Antigravity desktop app is optional) for `Solon` (`exec_a`), or both for `2mod` mode.
+  - **Claude Code CLI** (`claude`, included in the Claude Pro plan (or higher) you already have; `curl -fsSL https://claude.ai/install.sh | bash`, ensure `~/.local/bin` is on `PATH`) for `Scipio` (`exec_b`), or
+  - **Google Antigravity CLI** (`agy`, included in the Google AI Pro plan you already have; `curl -fsSL https://antigravity.google/cli/install.sh | bash` — `2mod1` scripts invoke the CLI directly; the Antigravity desktop app is optional) for `Solon` (`exec_a`), or both for `2mod` mode.
 
 ## 2.2 Repository Clone and Initialization
 
 **BEFORE YOU RUN:** Confirm `git --version` and `python3 --version` succeed.
-**DO:**
+**DO:** (from your home folder; never inside another project, because `claude` loads `CLAUDE.md` from every parent folder and `verify-install.py` warns when it finds one)
 ```bash
+cd ~
 git clone --branch v0.8.0 https://github.com/rxfelix99/2mod1.git
 cd 2mod1
 python3 scripts/setup-2mod1.py --mode 1mod --harness claude

@@ -1,7 +1,7 @@
-# DTG: 202612141434
+# DTG: 202612171518
 [workspace]
 name = "2mod1"
-mode = "1mod"                      # "1mod" ($20/mo single-exec baseline) or "2mod" ($40/mo dual-exec watch model)
+mode = "1mod"                      # "1mod" (one existing plan, single exec) or "2mod" (both existing plans, dual-exec watch); no 2mod1 subscription
 default_harness = "claude"         # Used in 1mod mode: "claude" (exec_b) or "agy" (exec_a)
 overlay_root = "overlay"           # Relative to workspace root, or overridden by $TWOMOD1_OVERLAY
 
@@ -82,6 +82,6 @@ index_method_read_gate = true      # Refuse the first changing call of a session
 
 [versions]
 claude_code = "2.1.347"
-antigravity_cli = "1.5.30"
+antigravity_cli = "1.6.0"
 python_min = "3.9"
 sqlite_min = "3.35"

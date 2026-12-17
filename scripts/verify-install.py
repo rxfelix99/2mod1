@@ -25,12 +25,35 @@ SENTINEL_FILES = {
 }
 
 
+PARENT_LAW_NAMES = ("CLAUDE.md", "AGENTS.md", "GEMINI.md", ".claude/CLAUDE.md")
+
+
+def find_parent_law(repo_root: Path) -> list[Path]:
+    """Law files in folders above the workspace. Claude Code loads CLAUDE.md from every parent folder, so a
+    workspace cloned inside another project inherits that project's rules and skews any evaluation."""
+    found: list[Path] = []
+    home = Path.home().resolve()
+    for parent in repo_root.resolve().parents:
+        for rel in PARENT_LAW_NAMES:
+            if parent == home and rel.startswith(".claude/"):
+                continue  # ~/.claude/CLAUDE.md is the user's global file: it loads in every folder, nested or not
+            cand = parent / rel
+            if cand.is_file():
+                found.append(cand)
+    return found
+
+
 def verify_workspace(root: Path | None = None) -> dict:
     repo_root, cfg, overlay_toml = load_config(root)
     caps = cfg.get("caps", {})
     overlay_root = resolve_overlay_root(repo_root, cfg)
 
     errors: list[str] = []
+    warnings: list[str] = [
+        f"NESTED_WORKSPACE: {p} sits above this workspace and is loaded into every session; "
+        "clone 2mod1 into your home folder (cd ~) to evaluate it alone"
+        for p in find_parent_law(repo_root)
+    ]
     sentinels: dict[str, str] = {}
     byte_sizes: dict[str, int] = {}
 
@@ -160,6 +183,7 @@ def verify_workspace(root: Path | None = None) -> dict:
         "skill_parity": sync_proc.stdout.strip(),
         "fts5_ok": fts_ok,
         "errors": errors,
+        "warnings": warnings,
     }
 
 
@@ -180,6 +204,8 @@ def main(argv: list[str] | None = None) -> int:
         )
         print(f"watch: {report['watch_status']}")
         print(f"overlay: {report['overlay_presence']}")
+        for warn in report["warnings"]:
+            print(f"  WARN: {warn}", file=sys.stderr)
         if report["errors"]:
             for err in report["errors"]:
                 print(f"  ERROR: {err}", file=sys.stderr)

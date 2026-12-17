@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202611211146 | STATUS: CURRENT
+# DTG: 202612171518 | STATUS: CURRENT
 from __future__ import annotations
 
 import argparse
@@ -168,10 +168,10 @@ def main(argv: list[str] | None = None) -> int:
         if mode == "1mod" and default_harness == "claude":
             print('claude -p --model sonnet --tools "" --permission-mode plan "Report loaded SENTINEL tokens only."')
         elif mode == "1mod" and default_harness == "agy":
-            print('agy --mode plan --model gemini-3.8-flash-medium -p "Use NO tools. Report loaded SENTINEL tokens only."')
+            print('agy --mode plan --model gemini-4-hydrogen-low -p "Use NO tools. Report loaded SENTINEL tokens only."')
         else:
             print('claude -p --model sonnet --tools "" --permission-mode plan "Report loaded SENTINEL tokens only."')
-            print('agy --mode plan --model gemini-3.8-flash-medium -p "Use NO tools. Report loaded SENTINEL tokens only."')
+            print('agy --mode plan --model gemini-4-hydrogen-low -p "Use NO tools. Report loaded SENTINEL tokens only."')
         return 0
 
     configured_paths = [str(p) for p in cfg.get("personality", {}).get("transcript_paths", [])]

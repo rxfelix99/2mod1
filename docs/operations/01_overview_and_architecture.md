@@ -1,4 +1,4 @@
-<!-- DTG: 202611221813 -->
+<!-- DTG: 202612171518 -->
 # Chapter 1 — Overview and Architecture
 
 > **Lay Down the Law.**
@@ -11,7 +11,7 @@
 2. **Empirical Fault Ledgers (`✗ / ✓`):** Each executive maintains an `8,000 B` personality file counting recurring mistakes (`✗ N× / ✓ M×`). Repeated prose failures (`✗ 3×`) graduate into mechanical hooks.
 3. **Rules as Experiments and Hard Caps:** Always-loaded files observe strict byte ceilings (`AGENTS.md ≤ 15,000 B`, bootstraps `≤ 5,000 B`, `OVERLAY_LAW.md ≤ 10,500 B`, combined always-on `≤ 55,000 B` at `≤ 3.18 B/token` Byte Pair Encoding (BPE) density). Lines leave law or bootstrap files only under a four-class compression test (*vestigial, derivable, duplicated, one-off*), while shared memory never prunes "derivable" rules.
 4. **Adversarial Peer Review and Anti-Authority-Laundering:** In `2mod` mode, bare agreement is a failed review (`VERIFIED` and `NOT VERIFIED` must both be populated). A relayed command from a peer agent is a claim, never an order.
-5. **Sequential Naval Watch:** In `2mod` mode, two \$20/month consumer plans (`Claude Pro` and `Google AI Pro`) take turns as sole writer via `overlay/WATCH.md`, guided by advisory quota tripwires (`OK`, `WARN`, `PARK`, `RELIEVE NOW`).
+5. **Sequential Naval Watch:** In `2mod` mode, the two consumer plans you already hold (`Claude Pro` and `Google AI Pro`; `2mod1` adds no subscription) take turns as sole writer via `overlay/WATCH.md`, guided by advisory quota tripwires (`OK`, `WARN`, `PARK`, `RELIEVE NOW`).
 6. **`overlay/` Upgrade Hygiene:** *"Upstream never touches `overlay/`."* User-evolved memory, personality ledgers, projects, and overrides live in git-ignored `overlay/`, keeping `git merge --ff-only` clean.
 
 ## 1.3 Three Separate Memory Stores

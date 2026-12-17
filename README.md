@@ -1,10 +1,10 @@
-<!-- DTG: 202612141435 -->
+<!-- DTG: 202612171518 -->
 # 2mod1
 
 > **Lay Down the Law.**
 > *Epistemic verification, hard-capped memory, empirical fault ledgers, and watch-relief governance for Claude Code and Google Antigravity.*
 
-`2mod1` is a standalone, workspace-scoped governance skeleton for macOS: **two models, one law, one writer at a time.** It runs in a plain Git folder using stock macOS Python 3.9+ and SQLite Full-Text Search 5 (FTS5). It starts on a single \$20/month consumer plan (**1-model mode**: Claude Pro via `claude` or Google AI Pro via `agy`) and expands to **2-model mode** (\$40/month combined) with sequential watch relief (`Solon` and `Scipio`) and read-only cross-vendor peer review.
+`2mod1` is a standalone, workspace-scoped governance skeleton for macOS: **two models, one law, one writer at a time.** It runs in a plain Git folder using stock macOS Python 3.9+ and SQLite Full-Text Search 5 (FTS5). It runs on the consumer plans you already pay for, and adds no subscription or fee of its own. **1-model mode** needs one of them (Claude Pro via `claude` or Google AI Pro via `agy`); **2-model mode** uses both, with sequential watch relief (`Solon` and `Scipio`) and read-only cross-vendor peer review.
 
 ---
 
@@ -51,7 +51,10 @@ echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc
 
 Download the current release from GitHub and set it up:
 
+Run this from your home folder (`cd ~` first). Do not clone `2mod1` inside another project: `claude` loads `CLAUDE.md` from every folder above the one you start in, so a nested copy inherits that project's rules and your evaluation would not be of `2mod1` alone. `verify-install.py` warns if it finds one.
+
 ```bash
+cd ~
 git clone --branch v0.8.0 https://github.com/rxfelix99/2mod1.git
 cd 2mod1
 python3 scripts/setup-2mod1.py --mode 1mod --harness claude
@@ -74,7 +77,7 @@ cd 2mod1    # if you are not already there
 claude
 ```
 
-The first time, `claude` asks you to sign in: use your Claude subscription (Claude Pro or higher). It then asks whether you trust this folder. Every earlier prompt can stay at its default, but this one cannot: the highlighted choice does not trust the folder, so move the selection to the trust option before you press Return. Claude Code remembers the answer, so the question comes only once per folder.
+The first time, `claude` asks you to sign in: sign in with the Claude account you already have (Claude Pro or higher); `2mod1` has no subscription of its own. It then asks whether you trust this folder. Every earlier prompt can stay at its default, but this one cannot: the highlighted choice does not trust the folder, so move the selection to the trust option before you press Return. Claude Code remembers the answer, so the question comes only once per folder.
 
 Ask the agent questions about `2mod1` itself: which files loaded, how many bytes remain in the budget, why a rule exists, and how `sample_onboarding` runs. See [Volume I, Chapter 5 — What Do I Do Next? Getting to Know `2mod1`](docs/operations/05_getting_to_know_2mod1.md).
 
