@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202612171527 | STATUS: CURRENT
+# DTG: 202612171551 | STATUS: CURRENT
 from __future__ import annotations
 
 import argparse
@@ -25,17 +25,73 @@ def _find_deny(text: str) -> dict | None:
     return None
 
 
+def _guide(root: Path, cfg: dict, harness: str, stdin_data: str):
+    """The guided-mode view for this call, or None at the standard level or in a headless run (spec §1, §5)."""
+    from lib import guidance
+    if not guidance.active(cfg, warn_stream=sys.stderr):
+        return None
+    try:
+        payload = json.loads(stdin_data) if stdin_data.strip() else {}
+        payload = payload if isinstance(payload, dict) else {}
+        return guidance.Guide(root, cfg, harness, guidance.session_id(payload, harness)), payload
+    except Exception:
+        return None
+
+
+def _explain_agy(guide, deny: dict, overlay_script: str | None = None) -> dict:
+    """Antigravity: the explanation is appended inside `reason`; decision and the standard reason are unchanged."""
+    if guide is None:
+        return deny
+    try:
+        from lib import guidance
+        text = guide[0].explain(str(deny.get("reason", "")), overlay_script)
+        guide[0].session.save()
+    except Exception:
+        return deny
+    if not text:
+        return deny
+    out = dict(deny)
+    out["reason"] = f"{deny.get('reason', '')}\n\n{guidance.LABEL}\n{text}"
+    return out
+
+
+def _explain_claude(guide, stdout: str, overlay_script: str | None = None) -> str:
+    """Claude Code: one added top-level `systemMessage` on a single-document refusal; anything else unchanged."""
+    if guide is None:
+        return stdout
+    try:
+        doc = json.loads(stdout.strip())
+        if not isinstance(doc, dict):
+            return stdout
+        text = guide[0].explain(str(doc.get("reason", "")), overlay_script)
+        guide[0].session.save()
+    except Exception:
+        return stdout
+    if not text:
+        return stdout
+    doc["systemMessage"] = text
+    return json.dumps(doc) + "\n"
+
+
 def _run_agy_pre_tool_use(root: Path, cfg: dict, stdin_data: str) -> int:
     """Antigravity reads one decision document: the first deny, else the core's ask.
 
     Anything else an overlay script prints goes to stderr, so it cannot make the answer malformed
-    (agy lets a call through on malformed output).
+    (agy lets a call through on malformed output). At the guided level a deny carries its explanation
+    and a SKILL.md read is recorded for the next turn's follow-up (spec §4); the decision never changes.
     """
+    guide = _guide(root, cfg, "agy", stdin_data)
+    if guide is not None:
+        try:
+            guide[0].record_skill_read(guide[1])
+            guide[0].session.save()
+        except Exception:
+            pass
     core = subprocess.run([sys.executable, str(root / "scripts" / "check-hard-stops.py")], cwd=str(root),
                           input=stdin_data, capture_output=True, text=True)
     deny = _find_deny(core.stdout)
     if deny is not None:
-        print(json.dumps(deny))
+        print(json.dumps(_explain_agy(guide, deny)))
         return 0
     if core.returncode != 0:
         sys.stdout.write(core.stdout)
@@ -56,7 +112,7 @@ def _run_agy_pre_tool_use(root: Path, cfg: dict, stdin_data: str) -> int:
         proc = subprocess.run(run_cmd, cwd=str(root), input=stdin_data, capture_output=True, text=True)
         deny = _find_deny(proc.stdout)
         if deny is not None:
-            print(json.dumps(deny))
+            print(json.dumps(_explain_agy(guide, deny, overlay_script=p.name)))
             return 0
         if proc.stdout:
             sys.stderr.write(proc.stdout)
@@ -104,10 +160,14 @@ def main(argv: list[str] | None = None) -> int:
         ],
     }
 
+    guide = _guide(root, cfg, "claude", stdin_data) if args.event == "pre_tool_use" else None
     for cmd in core_map[args.event]:
         proc = subprocess.run(cmd, cwd=str(root), input=stdin_data, capture_output=True, text=True)
-        if proc.stdout:
-            sys.stdout.write(proc.stdout)
+        out = proc.stdout
+        if proc.returncode != 0 and out:
+            out = _explain_claude(guide, out)
+        if out:
+            sys.stdout.write(out)
         if proc.returncode != 0:
             if proc.stderr:
                 sys.stderr.write(proc.stderr)
@@ -120,8 +180,11 @@ def main(argv: list[str] | None = None) -> int:
             p = root / p
         run_cmd = [sys.executable, str(p)] if p.suffix == ".py" else [str(p)]
         proc = subprocess.run(run_cmd, cwd=str(root), input=stdin_data, capture_output=True, text=True)
-        if proc.stdout:
-            sys.stdout.write(proc.stdout)
+        out = proc.stdout
+        if proc.returncode != 0 and out:
+            out = _explain_claude(guide, out, overlay_script=p.name)
+        if out:
+            sys.stdout.write(out)
         if proc.returncode != 0:
             if proc.stderr:
                 sys.stderr.write(proc.stderr)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202612111504 | STATUS: CURRENT
+# DTG: 202612171555 | STATUS: CURRENT
 from __future__ import annotations
 
 import argparse
@@ -141,5 +141,16 @@ def main(argv: list[str] | None = None) -> int:
     return verify.returncode
 
 
+def _main_with_offer() -> int:
+    rc = main()
+    if rc == 0:
+        try:
+            from lib.guidance import offer_after_script
+            offer_after_script("setup-2mod1")  # guided, terminal only, stderr only (spec §4)
+        except Exception:
+            pass
+    return rc
+
+
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(_main_with_offer())
