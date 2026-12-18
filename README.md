@@ -1,4 +1,4 @@
-<!-- DTG: 202612181024 -->
+<!-- DTG: 202612181046 -->
 # 2mod1
 
 > **Lay Down the Law.**
@@ -55,7 +55,7 @@ Run this from your home folder (`cd ~` first). Do not clone `2mod1` inside anoth
 
 ```bash
 cd ~
-git clone --branch v0.9.0 https://github.com/rxfelix99/2mod1.git
+git clone --branch v0.9.1 https://github.com/rxfelix99/2mod1.git
 cd 2mod1
 python3 scripts/setup-2mod1.py --mode 1mod --harness claude
 python3 scripts/verify-install.py
