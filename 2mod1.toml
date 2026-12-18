@@ -1,4 +1,4 @@
-# DTG: 202612180918
+# DTG: 202612171557
 [workspace]
 name = "2mod1"
 mode = "1mod"                      # "1mod" (one existing plan, single exec) or "2mod" (both existing plans, dual-exec watch); no 2mod1 subscription
@@ -20,8 +20,6 @@ exec_b_prefix = "scipio: "
 exec_b_harness = "claude"
 exec_b_default_model = "opus"
 exec_b_default_effort = "medium"
-exec_a_short_name = "Sol"           # Used only in tutor conversation (guided mode); full names stay in every record
-exec_b_short_name = "Skip"
 
 [paths]
 memory_dir = "memory"              # Overridden to "overlay/memory" in overlay/2mod1.overlay.toml by setup-2mod1.py
@@ -68,7 +66,7 @@ hanging_items_cmd = ""             # Optional command invoked by remember-sessio
 turnover_status_cmd = ""           # Optional command invoked during watch relief
 
 [hard_stops]
-protected_paths = ["overlay/WATCH.md", "2mod1.toml", "overlay/2mod1.overlay.toml", ".2mod1/", "overlay/skills/", "overlay/scripts/", "overlay/guidance/"]   # Direct Edit/Write denied; change settings by hand or with guide-user.py; add e.g. ".env"
+protected_paths = ["overlay/WATCH.md"]   # Direct Edit/Write denied (watch.py owns it); add e.g. ".env", "*.pem"
 protected_read_paths = []                # Optional substrings denied for Read/Grep/Glob and best-effort Bash reads
 banned_bash_regex = [
   '(^|\s)=+($|\s)',
@@ -81,12 +79,6 @@ block_unbounded_search = true      # Deny recursive grep/rg/find over /, /Volume
 block_zsh_traps = true             # Deny a PIPESTATUS expansion and a multi-word $VAR run as a command (zsh fails both silently)
 unbounded_search_roots = []        # Extra roots to guard the same way (e.g. a large data directory)
 index_method_read_gate = true      # Refuse the first changing call of a session until memory_dir/INDEX_method.md is read in full
-
-[guidance]
-level = "standard"                 # "guided" or "standard"; setup writes "guided" into a NEW overlay only. Switch: scripts/guide-user.py level
-help = "auto"                      # "auto", "more", "some" or "less" (how much guided mode says)
-max_hints_per_turn = 2             # Guided hints per turn; a given hint shows at most once per session
-max_hints_per_session = 12         # Guided hints per session (the first refusal of each kind is always explained)
 
 [updates]
 check = true                       # Once per interval, one `git ls-remote --tags` asks the remote for a newer release; advisory only

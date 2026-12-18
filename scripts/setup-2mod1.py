@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202612180926 | STATUS: CURRENT
+# DTG: 202612111504 | STATUS: CURRENT
 from __future__ import annotations
 
 import argparse
@@ -136,35 +136,10 @@ def main(argv: list[str] | None = None) -> int:
             cwd=str(root),
             check=True,
         )
-        _record_watch(root)
 
     verify = subprocess.run([sys.executable, str(root / "scripts" / "verify-install.py")], cwd=str(root))
     return verify.returncode
 
 
-def _record_watch(root: Path) -> None:
-    """D19: setup writes the state-watch baseline, or records the overlay settings file it may have changed."""
-    try:
-        from lib import state_watch
-        _, cfg, _ = load_config(root)
-        if state_watch.load_baseline(root) is None:
-            state_watch.accept(root, cfg)
-        else:
-            state_watch.record(root, cfg, ["overlay/2mod1.overlay.toml"])
-    except Exception:  # the watch is a report, never a reason for setup to fail
-        pass
-
-
-def _main_with_offer() -> int:
-    rc = main()
-    if rc == 0:
-        try:
-            from lib.guidance import offer_after_script
-            offer_after_script("setup-2mod1")  # guided, terminal only, stderr only (spec §4)
-        except Exception:
-            pass
-    return rc
-
-
 if __name__ == "__main__":
-    raise SystemExit(_main_with_offer())
+    raise SystemExit(main())

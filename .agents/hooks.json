@@ -4,10 +4,6 @@
       {
         "type": "command",
         "command": "python3 ../scripts/run-hook.py pre_invocation --harness agy"
-      },
-      {
-        "type": "command",
-        "command": "python3 ../scripts/emit-guidance.py pre_invocation --harness agy"
       }
     ],
     "PreToolUse": [

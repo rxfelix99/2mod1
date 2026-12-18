@@ -1,9 +1,0 @@
-{"_status": "unconfirmed: model names and plan availability read from 2mod1.toml [agents] and the S0 default screens; S4 confirms each against Claude Pro and Google AI Pro before release",
- "activities": {
-  "explore": {"claude": [{"model": "sonnet", "effort": "medium"}, {"model": "haiku", "effort": "medium"}],
-              "agy": [{"model": "gemini-4-neon", "effort": "medium"}, {"model": "gemini-4-neon", "effort": "low"}]},
-  "setup": {"claude": [{"model": "sonnet", "effort": "medium"}, {"model": "sonnet", "effort": "low"}],
-            "agy": [{"model": "gemini-4-neon", "effort": "medium"}, {"model": "gemini-4-neon", "effort": "low"}]},
-  "plan": {"claude": [{"model": "opus", "effort": "medium"}, {"model": "sonnet", "effort": "high"}],
-           "agy": [{"model": "gemini-4-carbon", "effort": "medium"}, {"model": "gemini-4-hydrogen", "effort": "high"}]}
-}}

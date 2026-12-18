@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
-# DTG: 202612171555 | STATUS: CURRENT
+# DTG: 202612141428 | STATUS: CURRENT
 from __future__ import annotations
 
 import argparse
 import json
-import os
 import re
 import subprocess
 import sys
@@ -53,13 +52,6 @@ def peer_command(target: str, model: str, prompt: str) -> list[str]:
     if target == "claude":
         return ["claude", "-p", "--model", model, "--tools", "", "--permission-mode", "plan", prompt]
     return ["agy", "--mode", "plan", "--settings", AGY_DENY_SETTINGS, "--model", model, "-p", prompt]
-
-
-def peer_env() -> dict[str, str]:
-    """The reviewer's environment: TWOMOD1_HEADLESS=1, so guided mode adds no hint or explanation (spec §8, D7)."""
-    env = dict(os.environ)
-    env["TWOMOD1_HEADLESS"] = "1"
-    return env
 
 
 def sensitive_reason(path: Path) -> str | None:
@@ -236,7 +228,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"NAMED_FILES: inlined={[n for n, _ in inlined]} not_inlined={[n for n, _ in skipped]}")
         return 0
 
-    proc = subprocess.run(cmd, cwd=str(root), capture_output=True, text=True, env=peer_env())
+    proc = subprocess.run(cmd, cwd=str(root), capture_output=True, text=True)
     if proc.returncode != 0 or not proc.stdout.strip():
         print(f"PEER_REVIEW_FAIL: rc={proc.returncode} stderr={proc.stderr.strip()}", file=sys.stderr)
         return 1
@@ -255,16 +247,5 @@ def main(argv: list[str] | None = None) -> int:
     return 0
 
 
-def _main_with_offer() -> int:
-    rc = main()
-    if rc == 0:
-        try:
-            from lib.guidance import offer_after_script
-            offer_after_script("peer-review")  # guided, terminal only, stderr only (spec §4)
-        except Exception:
-            pass
-    return rc
-
-
 if __name__ == "__main__":
-    raise SystemExit(_main_with_offer())
+    raise SystemExit(main())
