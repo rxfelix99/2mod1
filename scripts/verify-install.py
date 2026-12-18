@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202612171555 | STATUS: CURRENT
+# DTG: 202612180926 | STATUS: CURRENT
 from __future__ import annotations
 
 import argparse
@@ -173,7 +173,7 @@ def verify_workspace(root: Path | None = None) -> dict:
 
     return {
         "ok": len(errors) == 0,
-        "overlay_toml": str(overlay_toml.relative_to(repo_root)) if overlay_toml else None,
+        "overlay_toml": _shown(overlay_toml, repo_root) if overlay_toml else None,
         "overlay_presence": overlay_presence,
         "always_on_claude_bytes": always_on_claude,
         "always_on_agy_bytes": always_on_agy,
@@ -185,6 +185,27 @@ def verify_workspace(root: Path | None = None) -> dict:
         "errors": errors,
         "warnings": warnings,
     }
+
+
+def _shown(path: Path, root: Path) -> str:
+    """Repo-relative when inside the repo; absolute for an overlay relocated with $TWOMOD1_OVERLAY."""
+    try:
+        return str(path.relative_to(root))
+    except ValueError:
+        return str(path)
+
+
+def _state_watch_line() -> str | None:
+    """At guided only (standard output stays byte-identical): the state-watch report, if anything changed."""
+    try:
+        from lib import guidance, state_watch
+        root, cfg, _ = load_config(Path(__file__).resolve().parents[1])
+        if guidance.level_of(cfg)[0] != "guided":
+            return None
+        exists, changed = state_watch.changes(root, cfg)
+        return "state watch: " + state_watch.report(changed) if exists and changed else None
+    except Exception:
+        return None
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -204,6 +225,9 @@ def main(argv: list[str] | None = None) -> int:
         )
         print(f"watch: {report['watch_status']}")
         print(f"overlay: {report['overlay_presence']}")
+        watch_line = _state_watch_line()
+        if watch_line:
+            print(watch_line)
         for warn in report["warnings"]:
             print(f"  WARN: {warn}", file=sys.stderr)
         if report["errors"]:

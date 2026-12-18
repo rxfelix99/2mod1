@@ -19,6 +19,10 @@
           {
             "type": "command",
             "command": "python3 \"$CLAUDE_PROJECT_DIR\"/scripts/run-hook.py session_start --harness claude"
+          },
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR\"/scripts/emit-guidance.py session_start --harness claude"
           }
         ]
       }

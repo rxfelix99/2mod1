@@ -1,4 +1,4 @@
-# DTG: 202612171559
+# DTG: 202612180918
 [workspace]
 name = "2mod1"
 mode = "1mod"                      # "1mod" (one existing plan, single exec) or "2mod" (both existing plans, dual-exec watch); no 2mod1 subscription
@@ -20,6 +20,8 @@ exec_b_prefix = "scipio: "
 exec_b_harness = "claude"
 exec_b_default_model = "opus"
 exec_b_default_effort = "medium"
+exec_a_short_name = "Sol"           # Used only in tutor conversation (guided mode); full names stay in every record
+exec_b_short_name = "Skip"
 
 [paths]
 memory_dir = "memory"              # Overridden to "overlay/memory" in overlay/2mod1.overlay.toml by setup-2mod1.py
@@ -66,7 +68,7 @@ hanging_items_cmd = ""             # Optional command invoked by remember-sessio
 turnover_status_cmd = ""           # Optional command invoked during watch relief
 
 [hard_stops]
-protected_paths = ["overlay/WATCH.md"]   # Direct Edit/Write denied (watch.py owns it); add e.g. ".env", "*.pem"
+protected_paths = ["overlay/WATCH.md", "2mod1.toml", "overlay/2mod1.overlay.toml", ".2mod1/", "overlay/skills/", "overlay/scripts/", "overlay/guidance/"]   # Direct Edit/Write denied; change settings by hand or with guide-user.py; add e.g. ".env"
 protected_read_paths = []                # Optional substrings denied for Read/Grep/Glob and best-effort Bash reads
 banned_bash_regex = [
   '(^|\s)=+($|\s)',

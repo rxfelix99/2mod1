@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202612171551 | STATUS: CURRENT
+# DTG: 202612180918 | STATUS: CURRENT
 from __future__ import annotations
 
 import argparse
@@ -100,8 +100,8 @@ def _run_agy_pre_tool_use(root: Path, cfg: dict, stdin_data: str) -> int:
     core_ask: dict = {"decision": "ask"}
     try:
         parsed = json.loads(core.stdout)
-        if isinstance(parsed, dict) and parsed.get("decision") == "ask":
-            core_ask = parsed  # keeps an advisory `reason`
+        if isinstance(parsed, dict) and parsed.get("decision") in ("ask", "force_ask"):
+            core_ask = parsed  # keeps an advisory `reason`, and the consent ask (D13) as force_ask
     except ValueError:
         pass
     for entry in cfg.get("hooks", {}).get("pre_tool_use", []):

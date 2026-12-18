@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202612171551 | STATUS: CURRENT
+# DTG: 202612180919 | STATUS: CURRENT
 """Guided mode: the [guidance] setting, the catalogue, the learner profile's mutes, per-session hint budget,
 hint rendering, refusal explanations and script follow-up offers (#2mod1_guided_mode spec §2 to §6, §11).
 
@@ -148,7 +148,16 @@ class Session:
         self.shown: list[str] = [s for s in data.get("shown", []) if isinstance(s, str)]
         self.turn: int = data.get("turn", 0) if isinstance(data.get("turn"), int) else 0
         self.pending_skills: list[str] = [s for s in data.get("pending_skills", []) if isinstance(s, str)]
+        self.flags: list[str] = [s for s in data.get("flags", []) if isinstance(s, str)]  # once-per-session events
         self.dirty = False
+
+    def once(self, flag: str) -> bool:
+        """True the first time `flag` is seen this session (a cue or the watch report), never counted as a hint."""
+        if flag in self.flags:
+            return False
+        self.flags.append(flag)
+        self.dirty = True
+        return True
 
     def new_turn(self) -> None:
         self.turn = 0
@@ -162,7 +171,8 @@ class Session:
     def save(self) -> None:
         if self.dirty:
             _atomic_write(self.path, json.dumps({"shown": self.shown, "turn": self.turn,
-                                                 "pending_skills": self.pending_skills}) + "\n")
+                                                 "pending_skills": self.pending_skills,
+                                                 "flags": self.flags}) + "\n")
 
 
 # ---- matching and rendering (spec §5, §6, §11) -----------------------------------------------------------

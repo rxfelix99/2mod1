@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202612111345 | STATUS: CURRENT
+# DTG: 202612180921 | STATUS: CURRENT
 """Overlay `[hard_stops]` lists add to the shipped defaults, and Antigravity gets exactly one decision.
 
 A reader who sets `protected_paths = [".env"]` in the overlay must keep `overlay/WATCH.md` protected, and
@@ -57,7 +57,9 @@ class TestHardStopListMerge(unittest.TestCase):
 
     def test_remove_key_drops_a_default_on_purpose(self) -> None:
         hs = self._load('[hard_stops]\nprotected_paths = [".env"]\nprotected_paths_remove = ["overlay/WATCH.md"]\n')
-        self.assertEqual(hs["protected_paths"], [".env"])
+        self.assertNotIn("overlay/WATCH.md", hs["protected_paths"])
+        self.assertIn(".env", hs["protected_paths"])
+        self.assertIn("2mod1.toml", hs["protected_paths"], "the other defaults (D8, D19) stay")
 
     def test_scalars_still_replace(self) -> None:
         hs = self._load('[hard_stops]\nblock_ssh_osascript = false\n')
