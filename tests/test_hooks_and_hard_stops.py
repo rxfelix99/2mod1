@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202611271544 | STATUS: CURRENT
+# DTG: 202612181623 | STATUS: CURRENT
 from __future__ import annotations
 
 import json
@@ -25,6 +25,7 @@ def _load_script(name: str, mod_name: str):
 
 HARD_STOPS = _load_script("check-hard-stops.py", "check_hard_stops_mod_local")
 PEER_REVIEW = _load_script("peer-review.py", "peer_review_mod_local")
+from lib import zsh_traps as ZSH_TRAPS  # noqa: E402
 
 
 class TestHooksAndHardStops(unittest.TestCase):
@@ -167,6 +168,98 @@ class TestHooksAndHardStops(unittest.TestCase):
             self.assertEqual(proc.returncode, 0, proc.stderr)
             self.assertIn("QUOTA_OK:", proc.stdout)
             self.assertRegex(proc.stdout, r"dtg=\d{12}")
+
+
+BT = "`"  # a literal backtick, kept out of the test source's own shell quoting
+
+
+class TestBacktickShellGuard(unittest.TestCase):
+    """A shell command that zsh would run backticked text from: an unquoted heredoc body, or a double-quoted
+    python -c argument. Both are denied before the shell runs; quoted forms and arithmetic shifts pass."""
+
+    DENY_HEREDOC = [
+        f"python3 - <<EOF\nprint({BT}date{BT})\nEOF\n",
+        f"cat <<-EOF\n\tvalue {BT}id{BT}\n\tEOF\n",
+        f"cat <<EOF\necho {BT}whoami{BT}\nEOF",
+    ]
+    DENY_PYTHON_C = [
+        f'python3 -c "print({BT}date{BT})"',
+        f'python -c "import os; os.system({BT}true{BT})"',
+        f'python3 -u -c "print({BT}date{BT})"',
+        f'env FOO=1 python3 -c "x={BT}id{BT}"',
+    ]
+    ALLOW = [
+        f"cat <<'EOF'\necho {BT}date{BT}\nEOF\n",        # quoted delimiter: body is literal
+        f'cat <<"EOF"\necho {BT}date{BT}\nEOF\n',         # double-quoted delimiter: literal
+        f"cat <<\\EOF\necho {BT}date{BT}\nEOF\n",         # backslash delimiter: literal
+        f"python3 -c 'print({BT}date{BT})'",              # single-quoted python -c: literal
+        f'python3 -c "print(\\{BT}date\\{BT})"',          # escaped backticks inside double quotes
+        f"cat <<EOF\nuse \\{BT}date\\{BT}\nEOF\n",        # escaped backticks in an unquoted body
+        "cat <<EOF\nplain text\nEOF\n",
+        "x=$((1<<2))\necho " + BT + "date" + BT,         # $(( )) left shift is not a heredoc
+        "(( 1 << 8 ))\necho " + BT + "date" + BT,         # (( )) left shift is not a heredoc
+        "echo $(( a<<b ))\necho " + BT + "date" + BT,
+        f'python3 script.py -c "{BT}date{BT}"',           # -c after the script name belongs to the script
+        f'python3 script.py "{BT}date{BT}"',
+    ]
+
+    def test_heredoc_and_python_c_denied(self) -> None:
+        for cmd in self.DENY_HEREDOC:
+            with self.subTest(cmd=cmd[:40]):
+                self.assertEqual(ZSH_TRAPS.backtick_trap(cmd), "heredoc")
+        for cmd in self.DENY_PYTHON_C:
+            with self.subTest(cmd=cmd[:40]):
+                self.assertEqual(ZSH_TRAPS.backtick_trap(cmd), "python_c")
+
+    def test_quoted_forms_and_arithmetic_pass(self) -> None:
+        for cmd in self.ALLOW:
+            with self.subTest(cmd=cmd[:40]):
+                self.assertIsNone(ZSH_TRAPS.backtick_trap(cmd))
+
+    def test_fails_open_on_internal_error(self) -> None:
+        from unittest import mock
+        with mock.patch.object(ZSH_TRAPS, "_scan_backticks", side_effect=RuntimeError("boom")):
+            self.assertIsNone(ZSH_TRAPS.backtick_trap(self.DENY_PYTHON_C[0]))
+        self.assertIsNone(ZSH_TRAPS.backtick_trap(None))
+        self.assertIsNone(ZSH_TRAPS.backtick_trap(""))
+
+    def test_malformed_quoting_never_raises(self) -> None:
+        for cmd in ["cat <<", "python3 -c \"unterminated " + BT, "echo '", "$((", "x=$(( 1 <<", "<<'", "\\"]:
+            with self.subTest(cmd=cmd):
+                self.assertIn(ZSH_TRAPS.backtick_trap(cmd), (None, "heredoc", "python_c"))
+
+    def test_hook_denies_for_claude_with_fix_named(self) -> None:
+        proc = subprocess.run(
+            [sys.executable, str(REPO_ROOT / "scripts" / "check-hard-stops.py")],
+            input=json.dumps({"tool_name": "Bash", "tool_input": {"command": self.DENY_HEREDOC[0]}}),
+            cwd=str(REPO_ROOT), capture_output=True, text=True,
+        )
+        self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+        out = json.loads(proc.stdout)
+        self.assertEqual(out["decision"], "block")
+        self.assertIn("<<'EOF'", out["reason"])
+        proc = subprocess.run(
+            [sys.executable, str(REPO_ROOT / "scripts" / "check-hard-stops.py")],
+            input=json.dumps({"tool_name": "Bash", "tool_input": {"command": self.DENY_PYTHON_C[0]}}),
+            cwd=str(REPO_ROOT), capture_output=True, text=True,
+        )
+        self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+        self.assertIn("single-quote", json.loads(proc.stdout)["reason"])
+
+    def test_hook_denies_for_antigravity_and_allows_quoted(self) -> None:
+        def agy(cmd: str) -> dict:
+            proc = subprocess.run(
+                [sys.executable, str(REPO_ROOT / "scripts" / "check-hard-stops.py")],
+                input=json.dumps({"toolCall": {"name": "run_command", "args": {"command": cmd}}}),
+                cwd=str(REPO_ROOT), capture_output=True, text=True,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            return json.loads(proc.stdout)
+
+        self.assertEqual(agy(self.DENY_HEREDOC[0])["decision"], "deny")
+        self.assertEqual(agy(self.DENY_PYTHON_C[1])["decision"], "deny")
+        self.assertEqual(agy(self.ALLOW[0])["decision"], "ask")
+        self.assertEqual(agy(self.ALLOW[7])["decision"], "ask")
 
 
 if __name__ == "__main__":
