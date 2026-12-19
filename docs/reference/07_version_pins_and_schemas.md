@@ -1,9 +1,9 @@
-<!-- DTG: 202612171556 -->
+<!-- DTG: 202612181635 -->
 # Section 7 — Version Pins, Transcript Schemas, and Clean-VM Baseline
 
 ## 7.1 Pinned Tool Versions (`2mod1.toml` `[versions]`)
 - **Claude Code CLI (`claude`):** `2.1.352` (maintainer-tested before release; see 7.5) (`2.1.347` on the previous clean-VM fresh install; `2.1.345` for `v0.7.x`; `2.1.332` verified in `S3.1`; `2.1.304` baseline schema)
-- **Google Antigravity CLI (`agy`):** `1.6.0` (maintainer-tested before release; see 7.5) (`1.5.30` on the clean-VM fresh install; `1.5.29` for `v0.7.x`; `1.5.24` for `v0.3.0`; `1.5.17` verified in `S3.1`; `1.5.11` baseline schema)
+- **Google Antigravity CLI (`agy`):** `1.6.1` (maintainer-tested before release; see 7.5) (`1.6.0` for `v0.9.x`; `1.5.30` on the clean-VM fresh install; `1.5.29` for `v0.7.x`; `1.5.24` for `v0.3.0`; `1.5.17` verified in `S3.1`; `1.5.11` baseline schema)
 - **Git:** `2.54.0` (Xcode Command Line Tools (CLT))
 - **Python:** `3.9+` (verified on stock macOS `3.9.6` and Homebrew `3.15.1`)
 - **SQLite:** `3.35+` with Full-Text Search 5 (`fts5`) enabled (`3.54.0` verified)
@@ -26,5 +26,7 @@ Verified inside a clean Tart `2.42.0` `macos-golden-gate-vanilla:latest` virtual
 You never test a new `claude` or `agy` release for `2mod1`; the maintainers do, and ship the result in a `2mod1` update (`git pull --ff-only origin main`). The pins above name the versions we tested. If your installed version is newer than a pin, nothing is wrong: update `2mod1` when the next release lands.
 
 `agy 1.6.0`, checked by the maintainers on 2026-12-17: `agy --mode plan -p` loads all six sentinels in a `2mod1` workspace; the `--settings` deny list in `scripts/peer-review.py` refuses a file read that the same call without it performs (control run); the peer-review model `gemini-4-hydrogen-high` resolves. Not yet re-measured on `1.6.0`: the live `agy` hook contract and the `P1`–`P7` transcript schema; their unit tests pass against fixtures from earlier versions.
+
+`agy 1.6.1`, checked by the maintainers on 2026-12-18: all six sentinels load under `agy --mode plan -p`; a `PreInvocation` hook's plain text does not reach the model, while the `injectSteps` document that `scripts/run-hook.py` now prints does (the model quoted the injected date line, and answered NONE with the previous `run-hook.py`); the `--settings` deny list in `scripts/peer-review.py` refuses a file read that the same call without it performs (control run). Not yet re-measured on `1.6.1`: the `P1`–`P7` transcript schema.
 
 `claude 2.1.352`, checked by the maintainers on 2026-12-17 in a clean throwaway VM, side by side with `2.1.347` (same battery, same workspace, both binaries run by path with auto-update off): both loaded all six sentinels under `claude -p --tools "" --permission-mode plan`; both ran an allowed Bash call and refused the banned-pattern call and a write to `overlay/WATCH.md` through the `PreToolUse` hook; both delivered the `SessionStart` lines (watch status and the update notice) to the model; a `--tools ""` reviewer ran no command. No difference between the two versions. The same run found a defect that predates `2.1.352`: both versions write `api-request-route`, `data-flow-records` and `tools-used` transcript records that `extract-personality.py` rejected as `SCHEMA_MISMATCH` (every transcript failed closed); they are now skipped, and a genuinely unknown record type still fails closed. Not measured: a `claude` interactive session, and the headless `claude` peer reviewer end to end (`peer-review.py` against a real `claude` review).
