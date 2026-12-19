@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202612141428 | STATUS: CURRENT
+# DTG: 202612181623 | STATUS: CURRENT
 """Header-DTG traceability, ssh-osascript guard, peer-review named-file inlining, record shape, settings deny rules.
 
 All dates are fixed in the past and "now" is pinned, so no test depends on the clock.
@@ -183,11 +183,12 @@ class TestPeerReviewNamedFiles(unittest.TestCase):
             outside.write_text("o\n", encoding="utf-8")
             (root / ".env").write_text("K=V\n", encoding="utf-8")
             text = f"See `scripts/a.py:3`, big.md, {outside}, and missing.md."
-            inlined, skipped, refused = PEER_REVIEW.inline_named_files(text, root, (root.resolve(),))
+            inlined, skipped, refused, missing = PEER_REVIEW.inline_named_files(text, root, (root.resolve(),))
             self.assertEqual([n for n, _ in inlined], ["scripts/a.py"])
             self.assertEqual(sorted(n for n, _ in skipped), sorted(["big.md", str(outside)]))
             self.assertEqual(refused, [])
-            _, _, refused = PEER_REVIEW.inline_named_files("Also read .env please.", root, (root.resolve(),))
+            self.assertEqual([n for n, _ in missing], ["missing.md"])  # a clear file path that does not exist
+            _, _, refused, _ = PEER_REVIEW.inline_named_files("Also read .env please.", root, (root.resolve(),))
             self.assertEqual([n for n, _ in refused], [".env"])
             rendered = PEER_REVIEW.render_named_files(inlined, skipped)
             self.assertIn("print('a')", rendered)

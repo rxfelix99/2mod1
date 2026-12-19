@@ -1,16 +1,22 @@
 #!/usr/bin/env python3
-# DTG: 202612141428 | STATUS: CURRENT
+# DTG: 202612181623 | STATUS: CURRENT
 """peer-review.py guards: an empty or near-empty artifact is refused before any model call, and the
 Antigravity reviewer runs under a --settings deny list covering every tool namespace (MCP included)."""
 from __future__ import annotations
 
+import contextlib
+import io
 import json
+import os
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
+from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
@@ -93,6 +99,151 @@ class TestAgyDenyList(unittest.TestCase):
             self.assertEqual(proc.returncode, 0, proc.stderr)
             self.assertIn("--settings", proc.stdout)
             self.assertIn("mcp(*)", proc.stdout)
+
+
+PAD = "Review the plan below in full and say what you verified.\n" * 6
+
+
+class TestNamedFileMissing(unittest.TestCase):
+    def _art(self, d: str, line: str) -> Path:
+        art = Path(d) / "artifact.md"
+        art.write_text(line + "\n" + PAD, encoding="utf-8")
+        return art
+
+    def test_missing_named_file_refused_before_model(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            art = self._art(d, "Check scripts/no_such_reviewed_file.py before approving.")
+            proc = _run(art)
+            self.assertEqual(proc.returncode, PEER_REVIEW.NAMED_FILE_MISSING_RC, proc.stdout + proc.stderr)
+            self.assertIn("NAMED_FILE_MISSING: scripts/no_such_reviewed_file.py", proc.stderr)
+            self.assertNotIn("DRY_RUN", proc.stdout)
+
+    def test_missing_doc_path_with_extension_refused(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            proc = _run(self._art(d, "See docs/reference/nope_not_here.md for the flags."))
+            self.assertEqual(proc.returncode, PEER_REVIEW.NAMED_FILE_MISSING_RC, proc.stdout + proc.stderr)
+
+    def test_existing_named_file_is_inlined_not_refused(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            proc = _run(self._art(d, "Check scripts/peer-review.py before approving."))
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertIn("inlined=['scripts/peer-review.py']", proc.stdout)
+
+    def test_prose_urls_and_dotless_words_are_not_missing(self) -> None:
+        prose = ("Compare pass/fail and AI/web-egress; see https://example.com/docs/guide.md, "
+                 "e.g. node.js, v1.2, the .txt convention, and Dr. Smith's notes.")
+        with tempfile.TemporaryDirectory() as d:
+            proc = _run(self._art(d, prose))
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertNotIn("NAMED_FILE_MISSING", proc.stderr)
+
+    def test_missing_outside_workspace_is_not_refused(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            proc = _run(self._art(d, "Read /nonexistent_for_test_dir/sub/file.md first."))
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertNotIn("NAMED_FILE_MISSING", proc.stderr)
+
+    def test_clear_path_rule_table(self) -> None:
+        roots = (REPO_ROOT.resolve(),)
+        cases = {
+            "docs/reference/nope_not_here.md": True,   # known extension, existing first segment
+            "scripts/nope_not_here": True,              # existing directory, no extension
+            "pass/fail": False,                         # prose slash: no such directory
+            "AI/web-egress": False,
+            "e.g": False,
+            "node.js": False,                           # js is not a reviewed-artifact extension
+            ".txt": False,                              # a dotfile-like word, not a file name
+            "https://example.com/a.md": False,
+        }
+        for tok, want in cases.items():
+            with self.subTest(tok=tok):
+                _, _, _, missing = PEER_REVIEW.inline_named_files(f"Look at {tok} now.", REPO_ROOT, roots)
+                self.assertEqual(bool(missing), want, missing)
+
+
+class TestReviewerTimeout(unittest.TestCase):
+    def test_formula_is_base_plus_per_kb_capped(self) -> None:
+        base, per_kb, cap = PEER_REVIEW.TIMEOUT_BASE_S, PEER_REVIEW.TIMEOUT_PER_KB_S, PEER_REVIEW.TIMEOUT_MAX_S
+        self.assertEqual(PEER_REVIEW.reviewer_timeout(0), base)
+        self.assertEqual(PEER_REVIEW.reviewer_timeout(1), base + per_kb)      # a started KB counts
+        self.assertEqual(PEER_REVIEW.reviewer_timeout(50 * 1024), base + 50 * per_kb)
+        self.assertEqual(PEER_REVIEW.reviewer_timeout(10**9), cap)
+        sizes = [0, 1024, 50_000, 200_000, 2_000_000]
+        values = [PEER_REVIEW.reviewer_timeout(s) for s in sizes]
+        self.assertEqual(values, sorted(values))
+
+    def test_help_documents_flag_and_formula(self) -> None:
+        proc = subprocess.run([sys.executable, str(REPO_ROOT / "scripts" / "peer-review.py"), "--help"],
+                              cwd=str(REPO_ROOT), capture_output=True, text=True)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("--timeout", proc.stdout)
+        self.assertIn("300", proc.stdout)
+        self.assertIn("12", proc.stdout)
+        self.assertIn("per KB", proc.stdout)
+
+    def test_normal_reviewer_return(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            rc, out, _, timed = PEER_REVIEW.run_reviewer([sys.executable, "-c", "print('ok')"], Path(d), 20)
+        self.assertEqual((rc, out.strip(), timed), (0, "ok", False))
+
+    def test_timeout_kills_the_whole_process_group(self) -> None:
+        code = (
+            "import subprocess, sys, time\n"
+            "p = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(30)'])\n"
+            "open(sys.argv[1], 'w').write(str(p.pid))\n"
+            "time.sleep(30)\n"
+        )
+        with tempfile.TemporaryDirectory() as d:
+            pidfile = Path(d) / "grandchild.pid"
+            t0 = time.monotonic()
+            rc, _, _, timed = PEER_REVIEW.run_reviewer([sys.executable, "-c", code, str(pidfile)], Path(d), 3)
+            elapsed = time.monotonic() - t0
+            self.assertTrue(timed)
+            self.assertLess(elapsed, 25)
+            pid = int(pidfile.read_text())
+            try:
+                self.assertTrue(_gone_within(pid, 5), "grandchild survived the timeout kill")
+            finally:
+                try:
+                    os.kill(pid, signal.SIGKILL)
+                except OSError:
+                    pass
+
+    def test_main_timeout_exit_code_and_stderr(self) -> None:
+        cfg = {"workspace": {"mode": "2mod"}, "agents": {"exec_b_default_model": "opus"},
+               "paths": {"memory_dir": "overlay/memory", "reviews_dir": "overlay/reviews"}}
+        with tempfile.TemporaryDirectory() as d:
+            bindir = Path(d) / "bin"
+            bindir.mkdir()
+            fake = bindir / "claude"
+            fake.write_text("#!/bin/sh\nsleep 30\n", encoding="utf-8")
+            fake.chmod(0o755)
+            art = self._art_file(Path(d))
+            err = io.StringIO()
+            with mock.patch.object(PEER_REVIEW, "load_config", return_value=(REPO_ROOT, cfg, None)), \
+                    mock.patch.dict(os.environ, {"PATH": f"{bindir}{os.pathsep}{os.environ['PATH']}"}), \
+                    contextlib.redirect_stderr(err):
+                rc = PEER_REVIEW.main([str(art), "--topic", "t", "--direction", "a_to_b", "--timeout", "2"])
+        self.assertEqual(rc, PEER_REVIEW.REVIEWER_TIMEOUT_RC, err.getvalue())
+        self.assertIn("PEER_REVIEW_TIMEOUT:", err.getvalue())
+
+    def _art_file(self, d: Path) -> Path:
+        art = d / "artifact.md"
+        art.write_text("Review this plan step by step.\n" * 12, encoding="utf-8")
+        return art
+
+
+def _gone_within(pid: int, seconds: float) -> bool:
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return True
+        except PermissionError:
+            return False
+        time.sleep(0.1)
+    return False
 
 
 if __name__ == "__main__":

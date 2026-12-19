@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-# DTG: 202612141428 | STATUS: CURRENT
+# DTG: 202612181623 | STATUS: CURRENT
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
+import signal
 import subprocess
 import sys
 from pathlib import Path
@@ -17,15 +19,20 @@ from lib.dtg import now_dtg  # noqa: E402
 # The peer runs with no tools, so a path in the artifact is a reference it cannot open. Every file the
 # artifact names that resolves inside the workspace (or memory_dir) is pasted into the packet, fenced.
 # A named file that looks like a credential refuses the whole review before any model is called.
+# A named path that is clearly a file (see is_clear_path_miss) but does not exist refuses the run too,
+# so a review is never written about a file the peer was told about and could not read.
 NAMED_FILE_REFUSED_RC = 3
+NAMED_FILE_MISSING_RC = 5
+REVIEWER_TIMEOUT_RC = 6
 NAMED_FILE_MAX_BYTES = 200_000
+KNOWN_ARTIFACT_EXTS = {"md", "py", "sh", "toml", "json", "csv", "txt", "yaml", "yml", "ini", "cfg", "html", "tex", "log"}
 CREDENTIAL_DIR_NAMES = {".ssh", ".gnupg", ".aws", ".password-store", "keychains", "secrets"}
 CREDENTIAL_FILE_NAMES = {".env", ".netrc", ".pgpass", ".npmrc", ".pypirc"}
 KEY_MATERIAL_SUFFIXES = (".pem", ".key", ".p12", ".pfx", ".kdbx", ".keychain", ".keychain-db")
 SECRET_STEM_RE = re.compile(r"(^|[_.\-])(secrets?|credentials?|passwords?|passwd|apikey|api_key|tokens?)$", re.I)
 SSH_KEY_NAME_RE = re.compile(r"^id_(rsa|dsa|ecdsa|ed25519)", re.I)
 PATH_MENTION_RE = re.compile(
-    r"(?<![\w/.~-])(~?/?(?:[\w.-]+/)*\.?[\w-]+(?:\.[\w-]+)*\.[A-Za-z][A-Za-z0-9]{0,7}|~?/?(?:[\w.-]+/)*\.[A-Za-z][\w-]*)(?::\d+(?:-\d+)?)?"
+    r"(?<![\w/.~-])(~?/?(?:[\w.-]+/)*\.?[\w-]+(?:\.[\w-]+)*\.[A-Za-z][A-Za-z0-9]{0,7}|~?/?(?:[\w.-]+/)*\.[A-Za-z][\w-]*|~?/?(?:[\w.-]+/)+[\w-]+)(?::\d+(?:-\d+)?)?"
 )
 
 
@@ -87,11 +94,33 @@ def _inside(p: Path, roots: tuple[Path, ...]) -> bool:
     return any(p == r or r in p.parents for r in roots)
 
 
-def inline_named_files(text: str, root: Path, roots: tuple[Path, ...]) -> tuple[list[tuple[str, str]], list[tuple[str, str]], list[tuple[str, str]]]:
-    """Return (inlined [(name, body)], not_inlined [(name, reason)], refused [(name, reason)])."""
+def is_clear_path_miss(tok: str, roots: tuple[Path, ...]) -> bool:
+    """True when a token that names no existing file is clearly meant as a file path.
+
+    A token with a known artifact extension (`docs/a.md`, `notes.txt`) qualifies, unless it is a dotfile-like
+    word (`.txt`) or has no stem. A token with a `/` qualifies only when its first segment is an existing
+    directory under a root (`scripts/x`), so prose such as `pass/fail` or `AI/web-egress` does not. URLs and
+    `e.g`, `node.js`, `v1.2` do not qualify: their extension is not a known artifact extension.
+    """
+    if not tok or "://" in tok or tok.startswith(("http", "www.")):
+        return False
+    name = tok.rstrip("/").rsplit("/", 1)[-1]
+    stem, dot, ext = name.rpartition(".")
+    ext_ok = bool(dot) and bool(stem) and not name.startswith(".") and ext.lower() in KNOWN_ARTIFACT_EXTS
+    if "/" not in tok:
+        return ext_ok
+    first = tok.split("/", 1)[0]
+    dir_ok = bool(first) and first not in {".", ".."} and any((r / first).is_dir() for r in roots)
+    return ext_ok or dir_ok
+
+
+def inline_named_files(text: str, root: Path, roots: tuple[Path, ...]) -> tuple[list[tuple[str, str]], list[tuple[str, str]], list[tuple[str, str]], list[tuple[str, str]]]:
+    """Return (inlined [(name, body)], not_inlined [(name, reason)], refused [(name, reason)],
+    missing [(name, reason)]). A missing name is one inside a root that is clearly a file path."""
     inlined: list[tuple[str, str]] = []
     skipped: list[tuple[str, str]] = []
     refused: list[tuple[str, str]] = []
+    missing: list[tuple[str, str]] = []
     for tok in extract_path_mentions(text):
         p = Path(tok).expanduser()
         p = p if p.is_absolute() else root / p
@@ -100,6 +129,8 @@ def inline_named_files(text: str, root: Path, roots: tuple[Path, ...]) -> tuple[
         except OSError:
             continue
         if not resolved.is_file():
+            if not resolved.exists() and _inside(resolved, roots) and is_clear_path_miss(tok, roots):
+                missing.append((tok, "no such file"))
             continue
         why = sensitive_reason(p) or sensitive_reason(resolved)
         if why:
@@ -116,7 +147,53 @@ def inline_named_files(text: str, root: Path, roots: tuple[Path, ...]) -> tuple[
             inlined.append((tok, resolved.read_text(encoding="utf-8")))
         except UnicodeDecodeError:
             skipped.append((tok, "not UTF-8 text"))
-    return inlined, skipped, refused
+    return inlined, skipped, refused, missing
+
+
+# --- Reviewer time limit -------------------------------------------------------------------------
+# A headless review over ~50 KB ran past the old fixed 360 s wait and was lost with no record. The limit now
+# scales with the packet sent to the model: TIMEOUT_BASE_S + TIMEOUT_PER_KB_S for each KB of packet (a
+# started KB counts), capped at TIMEOUT_MAX_S. `--timeout` overrides it.
+TIMEOUT_BASE_S = 300
+TIMEOUT_PER_KB_S = 12
+TIMEOUT_MAX_S = 3600
+KILL_GRACE_S = 5
+
+
+def reviewer_timeout(packet_bytes: int) -> int:
+    """Seconds allowed for a reviewer run on a packet of `packet_bytes`: base + per-KB, capped."""
+    kb = -(-max(packet_bytes, 0) // 1024)  # ceiling division
+    return min(TIMEOUT_MAX_S, TIMEOUT_BASE_S + TIMEOUT_PER_KB_S * kb)
+
+
+def _kill_group(proc: subprocess.Popen) -> None:
+    """Stop the reviewer and everything it started: SIGTERM to the process group, then SIGKILL after a grace."""
+    def send(sig: int) -> None:
+        try:
+            os.killpg(proc.pid, sig)
+        except OSError:
+            pass
+
+    send(signal.SIGTERM)
+    try:
+        proc.wait(timeout=KILL_GRACE_S)
+    except subprocess.TimeoutExpired:
+        pass
+    send(signal.SIGKILL)
+
+
+def run_reviewer(cmd: list[str], cwd: Path, timeout: float) -> tuple[int, str, str, bool]:
+    """Run the reviewer in its own process group. Returns (rc, stdout, stderr, timed_out); on expiry the whole
+    group is killed, so a child the reviewer spawned cannot outlive the run or hold its output pipes open."""
+    proc = subprocess.Popen(cmd, cwd=str(cwd), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                            start_new_session=True)
+    try:
+        out, err = proc.communicate(timeout=timeout)
+        return proc.returncode, out, err, False
+    except subprocess.TimeoutExpired:
+        _kill_group(proc)
+        out, err = proc.communicate()
+        return proc.returncode, out, err, True
 
 
 def fence_for(body: str) -> str:
@@ -162,7 +239,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--model", help="Override target peer model.")
     parser.add_argument("--dry-run", action="store_true", help="Print command without invoking harness.")
     parser.add_argument("--parse-only", help="Validate an existing raw peer-review output file.")
+    parser.add_argument(
+        "--timeout", type=float, metavar="SECONDS",
+        help=(f"Seconds the reviewer process may run before its process group is killed (exit {REVIEWER_TIMEOUT_RC}). "
+              f"Default from the packet sent to the model: {TIMEOUT_BASE_S} s + {TIMEOUT_PER_KB_S} s per KB of packet "
+              f"(a started KB counts), capped at {TIMEOUT_MAX_S} s."),
+    )
     args = parser.parse_args(argv)
+    if args.timeout is not None and args.timeout <= 0:
+        parser.error("--timeout must be a positive number of seconds")
 
     root, cfg, _ = load_config()
     if args.parse_only:
@@ -193,12 +278,17 @@ def main(argv: list[str] | None = None) -> int:
     contract = (root / "reviews" / "_peer_review_contract.md").read_text(encoding="utf-8")
     body = artifact_path.read_text(encoding="utf-8")
     roots = (root.resolve(), resolve_path(root, cfg, "memory_dir").resolve())
-    inlined, skipped, refused = inline_named_files(body, root, roots)
+    inlined, skipped, refused, missing = inline_named_files(body, root, roots)
     if refused:
         for name, why in refused:
             print(f"NAMED_FILE_REFUSED: {name} ({why})", file=sys.stderr)
         print("Remove or reword those mentions; no model called.", file=sys.stderr)
         return NAMED_FILE_REFUSED_RC
+    if missing:
+        for name, why in missing:
+            print(f"NAMED_FILE_MISSING: {name} ({why})", file=sys.stderr)
+        print("Fix the path or reword the mention so it is not a file path; no model called.", file=sys.stderr)
+        return NAMED_FILE_MISSING_RC
     size = len(body.strip().encode("utf-8"))
     if size < ARTIFACT_MIN_BYTES:
         print(f"ARTIFACT_TOO_SMALL: {artifact_path} holds {size} B (surrounding whitespace stripped), under the "
@@ -228,12 +318,18 @@ def main(argv: list[str] | None = None) -> int:
         print(f"NAMED_FILES: inlined={[n for n, _ in inlined]} not_inlined={[n for n, _ in skipped]}")
         return 0
 
-    proc = subprocess.run(cmd, cwd=str(root), capture_output=True, text=True)
-    if proc.returncode != 0 or not proc.stdout.strip():
-        print(f"PEER_REVIEW_FAIL: rc={proc.returncode} stderr={proc.stderr.strip()}", file=sys.stderr)
+    limit = args.timeout if args.timeout is not None else reviewer_timeout(len(prompt.encode("utf-8")))
+    rc, out, err, timed_out = run_reviewer(cmd, root, limit)
+    if timed_out:
+        print(f"PEER_REVIEW_TIMEOUT: the reviewer ran past {limit:g} s; its process group was killed and no review "
+              f"was written. Raise --timeout (default: {TIMEOUT_BASE_S} s + {TIMEOUT_PER_KB_S} s per KB of packet).",
+              file=sys.stderr)
+        return REVIEWER_TIMEOUT_RC
+    if rc != 0 or not out.strip():
+        print(f"PEER_REVIEW_FAIL: rc={rc} stderr={err.strip()}", file=sys.stderr)
         return 1
 
-    ok, errs = validate_review_body(proc.stdout)
+    ok, errs = validate_review_body(out)
     if not ok:
         for e in errs:
             print(f"ANTI_SYCOPHANCY_FAIL: {e}", file=sys.stderr)
@@ -242,7 +338,7 @@ def main(argv: list[str] | None = None) -> int:
     reviews_dir = resolve_path(root, cfg, "reviews_dir")
     reviews_dir.mkdir(parents=True, exist_ok=True)
     out_file = reviews_dir / f"{now_dtg()}_peer_review_{args.topic}.md"
-    out_file.write_text(proc.stdout, encoding="utf-8")
+    out_file.write_text(out, encoding="utf-8")
     print(f"PEER_REVIEW_OK: {out_file}")
     return 0
 
