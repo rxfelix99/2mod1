@@ -1,4 +1,4 @@
-<!-- DTG: 202612111833 -->
+<!-- DTG: 202612181619 -->
 # mac-posture — reference overlay pack
 
 A zero-dependency (Python 3.9+ standard library and stock macOS tools) security audit of the Mac you are on, plus a log triage that reads the unified log for failed logins, refused sudo, SSH attempts and new background items. Neither changes anything or needs sudo. Each run is kept as a dated record, the next run reports what drifted, and in `2mod` mode the off-watch exec reviews the findings when something actionable changed, including the list of enabled sharing services. It changes nothing in the core skeleton.
@@ -40,6 +40,8 @@ python3 overlay/scripts/diff-posture.py
 ```
 
 `--check-updates` on the audit asks Apple's update service for pending updates. It is the only network use; without it the audit reads the updates macOS has already found.
+
+**Compare the records you name, not the latest pair.** `diff-posture.py` reports the newest record against the one before it and against the last reviewed one. A routine run between a pre-update audit and its post-update audit therefore hides the baseline. Around an operating-system update, take the audit before and the audit after, then diff those two by name: point `--dir` at a folder that holds only those two records, and run the diff there.
 
 ## Log triage
 

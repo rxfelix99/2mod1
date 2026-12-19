@@ -4,7 +4,7 @@ description: "Curates durable session lessons into the active memory bank (MEMOR
 harness: "both"
 metadata:
   node_type: "skill"
-  dtg: "202611180926"
+  dtg: "202612181619"
   law: "AGENTS.md §I, §II"
 ---
 # Remember Session
@@ -14,3 +14,4 @@ metadata:
 3. Route durable lessons to `<memory_dir>` (`INDEX_*.md` + topic record), keeping `MEMORY.md` ≤ `17,000 B` and every index bullet ≤ `400 B` (4-class compression test on any trim).
 4. **Only if the user explicitly requests personality extraction**, run `python3 scripts/extract-personality.py --agent <exec_a|exec_b> --transcript <path>` (fail-closed; never sweep `~/.claude` or `~/.gemini`) and update only your own `overlay/personality/exec_{a,b}.md` (`≤ 8,000 B`).
 5. Run `python3 scripts/check-memory-banks.py` and commit with `<agent_prefix>: <summary>`.
+6. **Hanging items:** list unowned items from the session (deferrals, open questions that no plan step or task owns). Offer each one at a time with one recommended verdict: **Drop** (the default; any hypothetical failure is a drop), **Note** (a first observed occurrence gets a one-line incident record, not a task), **Fold** (add it to a named open step), **Track** (a tracked task only for a repeated failure or the user's direct request).

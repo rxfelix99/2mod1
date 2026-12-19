@@ -2,7 +2,7 @@
 name: feedback_confirmation_must_discriminate
 description: "Every verification check must be able to fail when the rival hypothesis is true."
 ---
-<!-- DTG: 202612141428 -->
+<!-- DTG: 202612181619 -->
 # A Confirmation Must Be Able to Come Out Negative
 
 Before running any check or writing an `EXPECT` block, finish the sentence:
@@ -22,3 +22,21 @@ If the answer is blank, the test discriminates nothing. Include a negative contr
 **Reproduce the literal incident, not its paraphrase.** A ticket's one-line description of a failure is a summary; before fixing, replay the exact command or input from the log or transcript and confirm it fails.
 
 **A check must not be satisfiable by the document that states it.** A step that greps search output for a path (for example `memory/INDEX_method.md`) also matches the step's own document, which quotes that path, so the check passes with the real hit absent. Anchor on the result's own field (the path at the start of a result line), and test the rival: filter the true hit out and expect no match.
+
+**A red suite gates nothing: record its failing names first.** Before any change, record which tests fail and compare names afterwards, not pass and fail counts. A suite red at baseline cannot tell a regression from the old failures.
+
+**Build a parser's fixture from one captured live payload.** A fixture built from what the output is believed to contain certifies its own defect: a fake list that included the envelope's own name made a checker count the database as a tag. Keep the envelope, and check the live count against the checker's total.
+
+**A unit test must not read live state.** A test whose verdict depends on live memory text, script folders, or quota or service state goes red when that state moves, not when the code breaks. Patch the module's path globals to a temporary directory the test builds, and prove the isolation with a mutant.
+
+**A fake that answers instantly hides a timeout.** A new live query can pass every unit test with a fake and still take longer than the command's timeout. Run each new live query once, timed, before commit.
+
+**Before making an absence the evidence, list every producer of the signal.** Grep the code for the address, port or marker and ask whether a rival producer emits it differently. A probe that keeps its own connection to a port made a healthy system fail a socket-absence check. Prefer a positive identity signal. A preflight that prints a value nobody compares is not a check: compare both ends before applying.
+
+**Before asserting that nothing owns or covers X, search the closed items and the history since the last record.** A fix can already have landed outside the item that tracks it.
+
+**A verify command must exercise the changed code and pass on the untouched tree.** Run it once before the change. A command that reads live data failed before any change, and a command that never ran the wrapper proved nothing. Read the script's shebang before choosing a syntax check: `bash -n` on a zsh script fails for the wrong reason.
+
+**Run every mutant a reviewer names before disposing of its findings.** In one review, all three named surviving mutants survived when run, so the findings were real; a finding is disposed of only after its mutant has been run.
+
+**A packet cut by pathspec must carry the full stat.** `git show <hash> -- <paths>` drops the hunks outside the paths. Include each commit's full `--stat` and the pathspec, or a reviewer reports a missing hunk as a collision that `git show --stat` refutes.
