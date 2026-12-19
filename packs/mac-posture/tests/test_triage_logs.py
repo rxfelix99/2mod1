@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202612111833 | STATUS: CURRENT
+# DTG: 202612181653 | STATUS: CURRENT
 """Tests for log triage in the mac-posture pack (invented fixtures; no command touches the host).
 
 Addresses are documentation ranges (198.51.100.0/24, 203.0.113.0/24); private-range and
@@ -163,12 +163,12 @@ class TestInjection(Base):
         self.assertFalse(any(ln.startswith("E3 accepted") for ln in text.splitlines()))
 
     def test_t2_launch_agent_label_bidi_tag_and_isolates_are_stripped(self):
-        hostile = "a‮gpj.exe.plist\U000E0041\U000E007A⁦⁩"
+        hostile = "a\u202egpj.exe.plist\U000E0041\U000E007A\u2066\u2069"
         self.log.e4 = [ev(at(NOW, minutes=-5), "registerLaunchItem: uid=501, type=legacy agent, "
                           f"bundleURL=(null), url=file:///x/{hostile}, config=(null)", "btm")]
         self.assertEqual(self.run_triage()[0], 0)
         stored = json.dumps(self.cls("E4"), ensure_ascii=False)
-        for ch in "‮⁦⁩\U000E0041\U000E007A":
+        for ch in "\u202e\u2066\u2069\U000E0041\U000E007A":
             self.assertNotIn(ch, stored)
         self.assertIn("agpj.exe.plist", stored)
 
@@ -239,7 +239,7 @@ class TestInjection(Base):
         self.assertLess(len(json.dumps(self.newest())), 300_000)
 
     def test_t10_line_separators_and_fence_in_values_through_the_renderer(self):
-        user = "a INJECT1 ```INJECT2"
+        user = "a\u2028INJECT1\u2029```INJECT2"
         rec = self.run_e3(f"Invalid user {user} from {PUB} port 4000")
         self.assertOnlyBarLines("\n".join(tri.render_lines(rec)), "INJECT1", "INJECT2", "```")
 

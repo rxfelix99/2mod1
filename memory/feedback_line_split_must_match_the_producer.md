@@ -9,7 +9,7 @@ description: "A parser that trusts line structure (a diff header, a commit line,
 
 **Two Python traps, both fail open:**
 1. `subprocess.run(..., text=True)` (also `universal_newlines=True` or `encoding=`) converts `\r` and `\r\n` to `\n` before your code sees the text. Splitting on `"\n"` afterwards does not undo it.
-2. `str.splitlines()` also breaks on `\r`, `\x0b`, `\x0c`, `\x1c`–`\x1e`, `\x85`, ` ` and ` `.
+2. `str.splitlines()` also breaks on `\r`, `\x0b`, `\x0c`, `\x1c`–`\x1e`, `\x85`, `\u2028` and `\u2029`.
 
 **Remedy:** `proc = subprocess.run(cmd, capture_output=True)` (bytes), then `proc.stdout.decode("utf-8", errors="replace").split("\n")`, dropping one trailing empty element. Test with a committed line `x\r<forged header>` followed by the guarded word, and mutate the code back to `text=True` and to `splitlines()`. Each mutant must fail the test.
 

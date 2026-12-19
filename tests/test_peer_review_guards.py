@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202612181623 | STATUS: CURRENT
+# DTG: 202612181653 | STATUS: CURRENT
 """peer-review.py guards: an empty or near-empty artifact is refused before any model call, and the
 Antigravity reviewer runs under a --settings deny list covering every tool namespace (MCP included)."""
 from __future__ import annotations
@@ -147,18 +147,55 @@ class TestNamedFileMissing(unittest.TestCase):
         roots = (REPO_ROOT.resolve(),)
         cases = {
             "docs/reference/nope_not_here.md": True,   # known extension, existing first segment
-            "scripts/nope_not_here": True,              # existing directory, no extension
+            "scripts/nope_not_here": False,             # extensionless slash phrase: never refused
             "pass/fail": False,                         # prose slash: no such directory
             "AI/web-egress": False,
             "e.g": False,
             "node.js": False,                           # js is not a reviewed-artifact extension
             ".txt": False,                              # a dotfile-like word, not a file name
             "https://example.com/a.md": False,
+            "www.example.com/a.md": False,              # a www. host, not a path
+            "./scripts/nope.py": True,                  # relative, parent scripts/ exists
+            "docs/reference": False,                    # existing directory, no extension
+            "scripts/hooks": False,                     # prose slash, extensionless
+            "skills/packs": False,                      # extensionless slash phrase
+            "console.log": False,                       # bare name, no slash
+            "script.sh": False,                         # bare name, no slash
+            "2mod1.overlay.toml": False,                # bare name, no slash
+            "memory/missing.md": True,                  # positive: memory/ exists, file does not
+            "nope_dir/missing.md": False,               # parent directory does not exist
         }
         for tok, want in cases.items():
             with self.subTest(tok=tok):
                 _, _, _, missing = PEER_REVIEW.inline_named_files(f"Look at {tok} now.", REPO_ROOT, roots)
                 self.assertEqual(bool(missing), want, missing)
+
+
+class TestClearPathMissRules(unittest.TestCase):
+    """is_clear_path_miss called directly: each rule on its own, with a root that has one directory and one
+    existing directory whose name ends in a known extension."""
+
+    def test_each_rule(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d).resolve()
+            (root / "scripts").mkdir()
+            (root / "dir" / "box.txt").mkdir(parents=True)
+            (root / "www.example.com").mkdir()                  # the parent exists: only the www. rule can refuse
+            cases = {
+                "www.example.com/a.md": False,                  # www. prefix: a host, not a path
+                "http://x.example/a.md": False,                 # URL
+                "https://example.com/a.md": False,              # URL
+                "./scripts/nope.py": True,                      # relative, parent scripts/ exists
+                "scripts/nope.py": True,
+                "dir/box.txt": False,                           # exists (as a directory)
+                "nope_dir/missing.md": False,                   # parent directory does not exist
+                "/usr/bin/no_such_thing_for_test.md": False,    # parent exists, but outside the roots
+                "scripts/hooks": False,                         # extensionless
+                "script.sh": False,                             # no slash
+            }
+            for tok, want in cases.items():
+                with self.subTest(tok=tok):
+                    self.assertEqual(PEER_REVIEW.is_clear_path_miss(tok, root, (root,)), want)
 
 
 class TestReviewerTimeout(unittest.TestCase):
@@ -208,6 +245,59 @@ class TestReviewerTimeout(unittest.TestCase):
                     os.kill(pid, signal.SIGKILL)
                 except OSError:
                     pass
+
+    def test_timeout_sigkill_step_stops_a_sigterm_ignoring_reviewer(self) -> None:
+        code = (
+            "import os, signal, sys, time\n"
+            "signal.signal(signal.SIGTERM, signal.SIG_IGN)\n"
+            "open(sys.argv[1], 'w').write(str(os.getpid()))\n"
+            "time.sleep(30)\n"
+        )
+        with tempfile.TemporaryDirectory() as d:
+            pidfile = Path(d) / "reviewer.pid"
+            try:
+                rc, _, _, timed = PEER_REVIEW.run_reviewer([sys.executable, "-c", code, str(pidfile)], Path(d), 1)
+                pid = int(pidfile.read_text())
+                self.assertTrue(timed)
+                self.assertTrue(_gone_within(pid, 3), "SIGTERM-ignoring reviewer survived the SIGKILL step")
+            finally:
+                if pidfile.exists():
+                    try:
+                        os.kill(int(pidfile.read_text()), signal.SIGKILL)
+                    except OSError:
+                        pass
+
+    def test_detached_grandchild_holding_pipes_cannot_hang_the_run(self) -> None:
+        code = (
+            "import subprocess, sys, time\n"
+            "p = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(10)'], start_new_session=True)\n"
+            "open(sys.argv[1], 'w').write(str(p.pid))\n"
+            "time.sleep(30)\n"
+        )
+        with tempfile.TemporaryDirectory() as d:
+            pidfile = Path(d) / "grandchild.pid"
+            try:
+                t0 = time.monotonic()
+                timed = PEER_REVIEW.run_reviewer([sys.executable, "-c", code, str(pidfile)], Path(d), 1)[3]
+                elapsed = time.monotonic() - t0
+                self.assertTrue(timed)
+                self.assertLess(elapsed, 1 + PEER_REVIEW.KILL_GRACE_S + 2.5, f"run blocked for {elapsed:.1f} s")
+            finally:
+                if pidfile.exists():
+                    try:
+                        os.kill(int(pidfile.read_text()), signal.SIGKILL)
+                    except OSError:
+                        pass
+
+    def test_nonfinite_or_nonpositive_timeout_is_a_usage_error(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            art = Path(d) / "artifact.md"
+            art.write_text(PAD, encoding="utf-8")
+            for value in ["nan", "inf", "-inf", "0", "-5"]:
+                with self.subTest(timeout=value):
+                    proc = _run(art, f"--timeout={value}")
+                    self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+                    self.assertNotIn("DRY_RUN", proc.stdout)
 
     def test_main_timeout_exit_code_and_stderr(self) -> None:
         cfg = {"workspace": {"mode": "2mod"}, "agents": {"exec_b_default_model": "opus"},

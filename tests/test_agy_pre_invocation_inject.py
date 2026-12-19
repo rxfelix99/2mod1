@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202612181617 | STATUS: CURRENT
+# DTG: 202612181653 | STATUS: CURRENT
 """Antigravity drops plain text printed by a PreInvocation hook; only an injectSteps document reaches the model.
 
 run-hook.py pre_invocation --harness agy must therefore print exactly one JSON document of the form
@@ -61,6 +61,59 @@ class TestAgyInjectSteps(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertIn("DTG=", proc.stdout)
         self.assertNotIn("injectSteps", proc.stdout)
+
+
+class TestAgyMainFlush(unittest.TestCase):
+    """main() on the agy pre_invocation path, driven in-process with every core hook stubbed and one overlay hook
+    written to a temp directory. Nothing outside the temp directory is written."""
+
+    CORE = {"check-dtg-stamps.py": "DTG=202601010000\n", "retrieve-prompt-memories.py": ""}
+
+    def _run_main(self, hook_body: str) -> tuple[int, str]:
+        import contextlib
+        import io
+        import os
+        import tempfile
+        from unittest import mock
+
+        real_run = subprocess.run
+        core = self.CORE
+
+        def fake_run(cmd, **kw):
+            name = Path(cmd[1]).name if len(cmd) > 1 else ""
+            if name in core:
+                return subprocess.CompletedProcess(cmd, 0, stdout=core[name], stderr="")
+            return real_run(cmd, **kw)
+
+        with tempfile.TemporaryDirectory() as d:
+            hook = Path(d) / "overlay_hook.py"
+            hook.write_text(hook_body, encoding="utf-8")
+            cfg = {"hooks": {"pre_invocation": [str(hook)]}}
+            out = io.StringIO()
+            with mock.patch.object(RH, "load_config", return_value=(REPO_ROOT, cfg, None)), \
+                    mock.patch.object(RH.subprocess, "run", side_effect=fake_run), \
+                    mock.patch("sys.stdin", io.StringIO("{}")), contextlib.redirect_stdout(out):
+                rc = RH.main(["pre_invocation", "--harness", "agy"])
+        return rc, out.getvalue()
+
+    def test_failing_hook_after_output_still_flushes_one_document(self) -> None:
+        body = "import sys\nprint('overlay says hello')\nsys.exit(4)\n"
+        rc, out = self._run_main(body)
+        self.assertEqual(rc, 4)
+        doc = json.loads(out)  # exactly one document on stdout
+        msgs = [s["ephemeralMessage"] for s in doc["injectSteps"]]
+        self.assertEqual(len(msgs), 1)
+        self.assertIn("overlay says hello", msgs[0])
+        self.assertIn("DTG=202601010000", msgs[0])
+
+    def test_silent_hooks_print_nothing(self) -> None:
+        saved = dict(self.CORE)
+        try:
+            self.CORE = {"check-dtg-stamps.py": "", "retrieve-prompt-memories.py": ""}
+            rc, out = self._run_main("pass\n")
+        finally:
+            self.CORE = saved
+        self.assertEqual((rc, out), (0, ""))
 
 
 if __name__ == "__main__":

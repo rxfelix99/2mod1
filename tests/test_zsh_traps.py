@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202612141428 | STATUS: CURRENT
+# DTG: 202612181653 | STATUS: CURRENT
 """zsh shell traps the PreToolUse hook denies: a PIPESTATUS expansion and a multi-word variable run as a command.
 
 zsh is the login shell on macOS, for local commands and for commands sent over ssh to a Mac. Both traps fail
@@ -101,6 +101,10 @@ class TestVarcmdTrap(unittest.TestCase):
         for cmd in VAR_PASS:
             with self.subTest(cmd=cmd):
                 self.assertIsNone(varcmd_trap(cmd))
+
+    def test_here_string_does_not_hide_a_later_command_word(self):
+        # `<<<` is a here-string, not a heredoc: the command word on the next line must still be seen.
+        self.assertEqual(varcmd_trap('G="git -C dir"\ncat <<< x\n$G status\n'), "G")
 
     def test_degenerate_inputs(self):
         for cmd in ["", "$", "=", '"', "'unterminated", 'G="a b', "<<", "\\", "$G", 'G="a b";']:

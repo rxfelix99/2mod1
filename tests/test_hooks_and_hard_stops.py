@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202612181623 | STATUS: CURRENT
+# DTG: 202612181653 | STATUS: CURRENT
 from __future__ import annotations
 
 import json
@@ -227,6 +227,51 @@ class TestBacktickShellGuard(unittest.TestCase):
         for cmd in ["cat <<", "python3 -c \"unterminated " + BT, "echo '", "$((", "x=$(( 1 <<", "<<'", "\\"]:
             with self.subTest(cmd=cmd):
                 self.assertIn(ZSH_TRAPS.backtick_trap(cmd), (None, "heredoc", "python_c"))
+
+    def test_here_string_is_consumed_whole(self) -> None:
+        # `<<<` is a here-string: its target is a word, never a heredoc delimiter (no body follows it).
+        self.assertIsNone(ZSH_TRAPS.backtick_trap("cat <<< foo\necho " + BT + "date" + BT))
+        self.assertEqual(ZSH_TRAPS.backtick_trap('cat <<< "$val"\npython3 -c "print(' + BT + 'date' + BT + ')"'),
+                         "python_c")
+
+    def test_prefix_commands_with_options_and_bundled_c(self) -> None:
+        deny = [
+            f'env -i python3 -c "print({BT}date{BT})"',           # env option without a value
+            f'env -u HOME python3 -c "print({BT}date{BT})"',      # env option with a value
+            f'sudo -u nobody python3 -c "print({BT}date{BT})"',   # sudo option with a value
+            f'nice -n 10 python3 -c "print({BT}date{BT})"',       # nice option with a value
+            f'python3 -uc "print({BT}date{BT})"',                 # bundled -u then -c
+            f'python3 -Bc "print({BT}date{BT})"',                 # bundled -B then -c
+        ]
+        for cmd in deny:
+            with self.subTest(cmd=cmd[:40]):
+                self.assertEqual(ZSH_TRAPS.backtick_trap(cmd), "python_c")
+
+    def test_python_c_guard_mutant_killers(self) -> None:
+        deny = [
+            f'python3 -W ignore -c "print({BT}date{BT})"',        # -W takes a value before -c
+            f'python3 -X dev -c "print({BT}date{BT})"',           # -X takes a value before -c
+            f'python3 -c"print({BT}date{BT})"',                   # attached -c with the script
+            f'/usr/bin/python3 -c "print({BT}date{BT})"',         # absolute interpreter path
+            f'nohup python3 -c "print({BT}date{BT})"',            # non-env prefix word
+            f'command python3 -c "print({BT}date{BT})"',          # non-env prefix word
+            f'time python3 -c "print({BT}date{BT})"',             # non-env prefix word
+            f'sudo python3 -c "print({BT}date{BT})"',            # non-env prefix word
+            f'echo hi; python3 -c "print({BT}date{BT})"',        # after ;
+            f'echo hi | python3 -c "print({BT}date{BT})"',       # after |
+            f'(python3 -c "print({BT}date{BT})")',                # after (
+        ]
+        for cmd in deny:
+            with self.subTest(cmd=cmd[:50]):
+                self.assertEqual(ZSH_TRAPS.backtick_trap(cmd), "python_c")
+        allow = [
+            f'python3 - -c "print({BT}date{BT})"',               # `-` is stdin: -c belongs to the script
+            f'env -i python3 -c \'print({BT}date{BT})\'',        # single-quoted -c argument is literal
+            f'python3 -c "print(1)" {BT}date{BT}',               # backticked argument after a clean -c
+        ]
+        for cmd in allow:
+            with self.subTest(cmd=cmd[:50]):
+                self.assertIsNone(ZSH_TRAPS.backtick_trap(cmd))
 
     def test_hook_denies_for_claude_with_fix_named(self) -> None:
         proc = subprocess.run(

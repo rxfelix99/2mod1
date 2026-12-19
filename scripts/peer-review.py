@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-# DTG: 202612181623 | STATUS: CURRENT
+# DTG: 202612181653 | STATUS: CURRENT
 from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import re
 import signal
@@ -94,24 +95,32 @@ def _inside(p: Path, roots: tuple[Path, ...]) -> bool:
     return any(p == r or r in p.parents for r in roots)
 
 
-def is_clear_path_miss(tok: str, roots: tuple[Path, ...]) -> bool:
-    """True when a token that names no existing file is clearly meant as a file path.
+def is_clear_path_miss(tok: str, root: Path, roots: tuple[Path, ...]) -> bool:
+    """True only when a token is clearly a file path that does not exist. All of these must hold:
 
-    A token with a known artifact extension (`docs/a.md`, `notes.txt`) qualifies, unless it is a dotfile-like
-    word (`.txt`) or has no stem. A token with a `/` qualifies only when its first segment is an existing
-    directory under a root (`scripts/x`), so prose such as `pass/fail` or `AI/web-egress` does not. URLs and
-    `e.g`, `node.js`, `v1.2` do not qualify: their extension is not a known artifact extension.
+    * it contains a `/` (a bare name such as `script.sh` or `console.log` is prose, never refused);
+    * it is not a URL (`http`, `https`, `www.` prefix);
+    * its last segment has a known artifact extension (an extensionless slash phrase such as `skills/packs`
+      or `scripts/hooks` is prose, and so is a directory such as `docs/reference`);
+    * it resolves inside a root (`root` for a relative token);
+    * its parent directory exists (`scripts/nope.py` once `scripts/` exists; `nope_dir/x.md` does not qualify);
+    * the file does not exist.
     """
-    if not tok or "://" in tok or tok.startswith(("http", "www.")):
+    if "/" not in tok or "://" in tok or tok.startswith(("http", "www.")):
         return False
     name = tok.rstrip("/").rsplit("/", 1)[-1]
     stem, dot, ext = name.rpartition(".")
-    ext_ok = bool(dot) and bool(stem) and not name.startswith(".") and ext.lower() in KNOWN_ARTIFACT_EXTS
-    if "/" not in tok:
-        return ext_ok
-    first = tok.split("/", 1)[0]
-    dir_ok = bool(first) and first not in {".", ".."} and any((r / first).is_dir() for r in roots)
-    return ext_ok or dir_ok
+    if not (dot and stem and not name.startswith(".") and ext.lower() in KNOWN_ARTIFACT_EXTS):
+        return False
+    p = Path(tok).expanduser()
+    p = p if p.is_absolute() else root / p
+    try:
+        resolved = p.resolve()
+    except OSError:
+        return False
+    if resolved.exists() or not _inside(resolved, roots):
+        return False
+    return resolved.parent.is_dir()
 
 
 def inline_named_files(text: str, root: Path, roots: tuple[Path, ...]) -> tuple[list[tuple[str, str]], list[tuple[str, str]], list[tuple[str, str]], list[tuple[str, str]]]:
@@ -129,8 +138,10 @@ def inline_named_files(text: str, root: Path, roots: tuple[Path, ...]) -> tuple[
         except OSError:
             continue
         if not resolved.is_file():
-            if not resolved.exists() and _inside(resolved, roots) and is_clear_path_miss(tok, roots):
+            if is_clear_path_miss(tok, root, roots):
                 missing.append((tok, "no such file"))
+            elif not resolved.exists():
+                skipped.append((tok, "no such file; not refused"))
             continue
         why = sensitive_reason(p) or sensitive_reason(resolved)
         if why:
@@ -184,7 +195,8 @@ def _kill_group(proc: subprocess.Popen) -> None:
 
 def run_reviewer(cmd: list[str], cwd: Path, timeout: float) -> tuple[int, str, str, bool]:
     """Run the reviewer in its own process group. Returns (rc, stdout, stderr, timed_out); on expiry the whole
-    group is killed, so a child the reviewer spawned cannot outlive the run or hold its output pipes open."""
+    group is killed, so a child the reviewer spawned cannot outlive the run or hold its output pipes open. A
+    descendant that leaves the group and keeps the pipes open is not waited for beyond KILL_GRACE_S."""
     proc = subprocess.Popen(cmd, cwd=str(cwd), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                             start_new_session=True)
     try:
@@ -192,8 +204,16 @@ def run_reviewer(cmd: list[str], cwd: Path, timeout: float) -> tuple[int, str, s
         return proc.returncode, out, err, False
     except subprocess.TimeoutExpired:
         _kill_group(proc)
-        out, err = proc.communicate()
-        return proc.returncode, out, err, True
+        try:
+            out, err = proc.communicate(timeout=KILL_GRACE_S)
+        except subprocess.TimeoutExpired:
+            # A descendant that left the group (its own session) still holds the pipes: stop reading them.
+            out, err = "", ""
+            for pipe in (proc.stdout, proc.stderr):
+                if pipe is not None:
+                    pipe.close()
+        rc = proc.returncode if proc.returncode is not None else -signal.SIGKILL
+        return rc, out, err, True
 
 
 def fence_for(body: str) -> str:
@@ -246,8 +266,8 @@ def main(argv: list[str] | None = None) -> int:
               f"(a started KB counts), capped at {TIMEOUT_MAX_S} s."),
     )
     args = parser.parse_args(argv)
-    if args.timeout is not None and args.timeout <= 0:
-        parser.error("--timeout must be a positive number of seconds")
+    if args.timeout is not None and (not math.isfinite(args.timeout) or args.timeout <= 0):
+        parser.error("--timeout must be a finite, positive number of seconds")
 
     root, cfg, _ = load_config()
     if args.parse_only:

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202612181623 | STATUS: CURRENT
+# DTG: 202612181653 | STATUS: CURRENT
 """Two zsh traps the PreToolUse hook denies in a shell command (Claude Code `Bash`, Antigravity `run_command`).
 
 macOS runs zsh for local commands and for commands sent over ssh to a Mac, and zsh differs from bash in two
@@ -30,6 +30,10 @@ _PYTHON_BIN_RE = re.compile(r"^python(?:\d+(?:\.\d+)*)?$")
 _ASSIGN_WORD_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 _CMD_PREFIX_WORDS = {"sudo", "env", "command", "nohup", "time", "exec", "nice", "caffeinate", "!"}
 _PY_OPTS_WITH_VALUE = {"-W", "-X"}
+# Python short flags that take no value: `-uc` and `-Bc` are these flags bundled with -c.
+_PY_BUNDLE_C_RE = re.compile(r"^-[bBdEhiIOqRsSuvx]*c")
+# Options of the prefix commands (env, sudo, nice, ...) that take a value in the next word.
+_PREFIX_OPTS_WITH_VALUE = {"-u", "-g", "-n", "-C", "-p", "-r", "-S", "-t"}
 BACKTICK_HEREDOC = "heredoc"
 BACKTICK_PYTHON_C = "python_c"
 
@@ -91,17 +95,31 @@ def _python_c_backtick(words: list[tuple[str, bool]]) -> bool:
     """True when one command segment is `python* ... -c "<text with a backtick>"`. A word is (text, has an
     unescaped backtick inside double quotes). Words after the first positional belong to the script."""
     k = 0
-    while k < len(words) and (words[k][0] in _CMD_PREFIX_WORDS or _ASSIGN_WORD_RE.match(words[k][0])):
-        k += 1
+    seen_prefix = False
+    while k < len(words):
+        text = words[k][0]
+        if text in _CMD_PREFIX_WORDS:
+            seen_prefix = True
+            k += 1
+        elif _ASSIGN_WORD_RE.match(text):
+            k += 1
+        elif seen_prefix and text == "-":
+            k += 1  # `env -` is `env -i`
+        elif seen_prefix and text.startswith("-"):
+            # A prefix command's option: skip it, and its value when it takes one (`env -u VAR`, `nice -n 10`).
+            k += 2 if text in _PREFIX_OPTS_WITH_VALUE else 1
+        else:
+            break
     if k >= len(words) or not _PYTHON_BIN_RE.match(posixpath.basename(words[k][0])):
         return False
     j = k + 1
     while j < len(words):
         text, dq = words[j]
-        if text == "-c":
-            return j + 1 < len(words) and words[j + 1][1]
-        if text.startswith("-c") and dq:
-            return True
+        m = _PY_BUNDLE_C_RE.match(text)
+        if m:
+            if m.end() == len(text):
+                return j + 1 < len(words) and words[j + 1][1]  # `-c "script"`: the script word
+            return dq  # `-c"script"`, attached
         if text == "-" or not text.startswith("-"):
             return False
         j += 2 if text in _PY_OPTS_WITH_VALUE else 1
@@ -188,7 +206,12 @@ def _scan_backticks(cmd) -> str | None:
             in_word = True
             i = j + 1
             continue
-        if c == "<" and cmd.startswith("<<", i) and not cmd.startswith("<<<", i):
+        if cmd.startswith("<<<", i):
+            # A here-string: `<<<` is one operator and its target is an ordinary word, never a heredoc delimiter.
+            end_word()
+            i += 3
+            continue
+        if c == "<" and cmd.startswith("<<", i):
             end_word()
             delim, strip, quoted, nxt = _heredoc_start(cmd, i)
             if delim:
@@ -264,7 +287,11 @@ def _mask(cmd: str) -> tuple[str, list[int]]:
                         break
             waiting = []
             continue
-        if cmd.startswith("<<", i) and not cmd.startswith("<<<", i):
+        if cmd.startswith("<<<", i):
+            put("   ")  # a here-string: its target is an ordinary word, never a heredoc delimiter
+            i += 3
+            continue
+        if cmd.startswith("<<", i):
             m = _HEREDOC_START_RE.match(cmd, i)
             if m:
                 waiting.append((m.group(3), m.group(1) == "-"))

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202612030917 | STATUS: CURRENT
+# DTG: 202612181653 | STATUS: CURRENT
 """Tests for the ics-travel overlay pack (synthetic fixtures only).
 
 Fixture dates are in February 2026 (past, and clear of any DST change); the query
@@ -112,7 +112,7 @@ class TestParser(unittest.TestCase):
         self.assertEqual(ics_lib.parse_ics("BEGIN:VEVENT\nSUMMARY:never closed")[1], 1)
 
     def test_sanitize_strips_controls_and_caps(self):
-        ics = ("BEGIN:VEVENT\nDTSTART:20260101T000000Z\nSUMMARY:bell\x07 and bidi‮ text\n"
+        ics = ("BEGIN:VEVENT\nDTSTART:20260101T000000Z\nSUMMARY:bell\x07 and bidi\u202e text\n"
                "DESCRIPTION:" + "x" * 900 + "\nEND:VEVENT\n")
         (ev,), _ = ics_lib.parse_ics(ics)
         self.assertEqual(ev["summary"], "bell and bidi text")

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202612030917 | STATUS: CURRENT
+# DTG: 202612181653 | STATUS: CURRENT
 """Stdlib-only RFC 5545 (.ics) parser for the ics-travel overlay pack.
 
 Python 3.9+, no third-party packages. Parses VEVENT components into the
@@ -36,7 +36,7 @@ DESCRIPTION_CAP = 500
 TEXT_CAP = 300  # summary and location
 
 # C0/C1 controls except tab and newline, plus zero-width and bidi overrides.
-_CONTROL_RE = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f​-‏‪-‮⁦-⁩]")
+_CONTROL_RE = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f\u200b-\u200f\u202a-\u202e\u2066-\u2069]")
 _DATE_RE = re.compile(r"^(\d{4})(\d{2})(\d{2})$")
 _DATETIME_RE = re.compile(r"^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(Z?)$")
 _DURATION_RE = re.compile(
