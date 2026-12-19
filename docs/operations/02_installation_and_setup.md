@@ -1,4 +1,4 @@
-<!-- DTG: 202612181046 -->
+<!-- DTG: 202612181710 -->
 # Chapter 2 — Installation and Setup
 
 ## 2.1 Prerequisites on a Standard Mac
@@ -14,7 +14,7 @@ On a standard macOS node (`macOS 13.0+`):
 **DO:** (from your home folder; never inside another project, because `claude` loads `CLAUDE.md` from every parent folder and `verify-install.py` warns when it finds one)
 ```bash
 cd ~
-git clone --branch v0.9.1 https://github.com/rxfelix99/2mod1.git
+git clone --branch v0.10.0 https://github.com/rxfelix99/2mod1.git
 cd 2mod1
 python3 scripts/setup-2mod1.py --mode 1mod --harness claude
 ```
