@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202612171527 | STATUS: CURRENT
+# DTG: 202612181617 | STATUS: CURRENT
 from __future__ import annotations
 
 import argparse
@@ -23,6 +23,32 @@ def _find_deny(text: str) -> dict | None:
         if isinstance(obj, dict) and obj.get("decision") == "deny":
             return obj
     return None
+
+
+def agy_inject_document(outputs: list[str]) -> str:
+    """One `{"injectSteps": [...]}` document carrying every hook's output, or "" when there is none.
+
+    Antigravity drops plain text printed by a PreInvocation hook: only an injectSteps document reaches
+    the model. A hook that already printed such a document keeps its steps; plain text becomes one
+    ephemeralMessage step.
+    """
+    steps: list[dict] = []
+    plain: list[str] = []
+    for out in outputs:
+        text = out.strip()
+        if not text:
+            continue
+        try:
+            obj = json.loads(text)
+        except ValueError:
+            obj = None
+        if isinstance(obj, dict) and isinstance(obj.get("injectSteps"), list):
+            steps.extend(s for s in obj["injectSteps"] if isinstance(s, dict))
+        else:
+            plain.append(out.rstrip("\n"))
+    if plain:
+        steps.append({"ephemeralMessage": "\n".join(plain)})
+    return json.dumps({"injectSteps": steps}) if steps else ""
 
 
 def _run_agy_pre_tool_use(root: Path, cfg: dict, stdin_data: str) -> int:
@@ -104,11 +130,28 @@ def main(argv: list[str] | None = None) -> int:
         ],
     }
 
+    # Antigravity drops plain PreInvocation text, so on that path the output is collected and sent
+    # as one injectSteps document at the end; every other path streams plain text as before.
+    collect = args.harness == "agy" and args.event == "pre_invocation"
+    collected: list[str] = []
+
+    def emit(text: str) -> None:
+        if collect:
+            collected.append(text)
+        else:
+            sys.stdout.write(text)
+
+    def flush() -> None:
+        doc = agy_inject_document(collected) if collect else ""
+        if doc:
+            print(doc)
+
     for cmd in core_map[args.event]:
         proc = subprocess.run(cmd, cwd=str(root), input=stdin_data, capture_output=True, text=True)
         if proc.stdout:
-            sys.stdout.write(proc.stdout)
+            emit(proc.stdout)
         if proc.returncode != 0:
+            flush()
             if proc.stderr:
                 sys.stderr.write(proc.stderr)
             return proc.returncode
@@ -121,12 +164,14 @@ def main(argv: list[str] | None = None) -> int:
         run_cmd = [sys.executable, str(p)] if p.suffix == ".py" else [str(p)]
         proc = subprocess.run(run_cmd, cwd=str(root), input=stdin_data, capture_output=True, text=True)
         if proc.stdout:
-            sys.stdout.write(proc.stdout)
+            emit(proc.stdout)
         if proc.returncode != 0:
+            flush()
             if proc.stderr:
                 sys.stderr.write(proc.stderr)
             return proc.returncode
 
+    flush()
     return 0
 
 
