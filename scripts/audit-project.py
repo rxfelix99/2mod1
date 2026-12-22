@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202612221417 | STATUS: CURRENT
+# DTG: 202612221427 | STATUS: CURRENT
 from __future__ import annotations
 
 import argparse
@@ -18,28 +18,63 @@ STEP_BULLET_RE = re.compile(r"^- (?:✅\s*)?(S\d+(?:\.\d+)?)")
 AMBIGUOUS_STEP_RE = re.compile(r"\bStep\s+\d+\b")
 SBS_STEP_RE = re.compile(r"^##\s+(S\d+(?:\.\d+)?)\s+—\s+(.+)$")
 WIKILINK_RE = re.compile(r"\[\[([^\]]+)\]\]")
-LIFECYCLE_ROW_RE = re.compile(r"^\|\s*lifecycle\s*\|\s*(\S+)\s*\|", re.MULTILINE)
-STATUS_ROW_RE = re.compile(r"^\|\s*status\s*\|.*\|[ \t]*$", re.MULTILINE)
 # The archive format close-project.py --archive writes and this audit checks (projects_law.md §IV-A.7).
-ARCHIVE_BANNER_RE = re.compile(r"^> \*\*ARCHIVED (\d{4}-\d{2}-\d{2})\*\*", re.MULTILINE)
+# Every archive pattern is matched against unfenced() text, so an example inside a fenced block never counts.
+FENCE_RE = re.compile(r"^[ \t]{0,3}(`{3,}|~{3,})")
+LIFECYCLE_ROW_RE = re.compile(r"^\|[ \t]*lifecycle[ \t]*\|([^|\n]*)\|[ \t]*$", re.MULTILINE | re.IGNORECASE)
+STATUS_ROW_RE = re.compile(r"^\|[ \t]*status[ \t]*\|([^|\n]*)\|[ \t]*$", re.MULTILINE | re.IGNORECASE)
+H1_RE = re.compile(r"^# \S.*$", re.MULTILINE)
+STATUS_LINE_RE = re.compile(r"^(?:[-*][ \t]+)?\*\*Status(?::\*\*|\*\*:).*$", re.MULTILINE)
+ARCHIVE_BANNER_RE = re.compile(r"^> \*\*ARCHIVED (\d{4}-\d{2}-\d{2})\*\*[ \t]*$", re.MULTILINE)
 ARCHIVE_STATUS_RE = re.compile(r"^\*\*Status:\*\* ::archive — archived \d{4}-\d{2}-\d{2}\.$", re.MULTILINE)
+ARCHIVE_STATUS_ROW_VALUE_RE = re.compile(r"^::archive — archived \d{4}-\d{2}-\d{2}\.$")
 ARCHIVE_LOG_RE = re.compile(r"^## \d{12} — Project Archived$", re.MULTILINE)
 
 
+def unfenced(text: str) -> str:
+    """The text with every line inside a fenced block (fence lines included) blanked; line count is kept, so
+    match offsets in the result are offsets in the original."""
+    out: list[str] = []
+    fence: str | None = None
+    for line in text.split("\n"):
+        m = FENCE_RE.match(line)
+        if fence is None:
+            if m:
+                fence = m.group(1)
+                out.append(" " * len(line))
+                continue
+            out.append(line)
+            continue
+        if m and m.group(1)[0] == fence[0] and len(m.group(1)) >= len(fence) and not line.strip()[len(m.group(1)):].strip():
+            fence = None
+        out.append(" " * len(line))
+    return "\n".join(out)
+
+
+def _cell(value: str) -> str:
+    return value.strip().strip("`").strip()
+
+
 def lifecycle_of(readme_text: str) -> str | None:
-    m = LIFECYCLE_ROW_RE.search(readme_text)
-    return m.group(1) if m else None
+    """The README lifecycle tag (first word of the cell, backticks dropped), or None without a lifecycle row."""
+    m = LIFECYCLE_ROW_RE.search(unfenced(readme_text))
+    if not m:
+        return None
+    words = _cell(m.group(1)).split()
+    return words[0].strip("`") if words else ""
 
 
-def _archive_findings(core_files: dict, plan_steps: dict, sbs_steps: list) -> tuple[bool, list[str]]:
-    """(archived, findings). A project counts as archived when its README lifecycle is ::archive or it carries
-    the ARCHIVED banner; the findings name every part of the archive format that is missing or contradicted."""
-    def read(label: str) -> str:
-        p = core_files[label]
-        return p.read_text(encoding="utf-8") if p.is_file() else ""
+def status_row_of(readme_text: str) -> str | None:
+    m = STATUS_ROW_RE.search(unfenced(readme_text))
+    return _cell(m.group(1)) if m else None
 
-    readme = read("readme")
-    tagged = lifecycle_of(readme) == "::archive"
+
+def archive_format_findings(texts: dict[str, str], names: dict[str, str]) -> tuple[bool, list[str]]:
+    """(archived, findings) over the README, plan, SBS and log texts. A project counts as archived when its
+    README lifecycle is ::archive or it carries the ARCHIVED banner outside a fenced block; the findings name
+    every part of the archive format that is missing or contradicted."""
+    readme = unfenced(texts.get("readme", ""))
+    tagged = lifecycle_of(texts.get("readme", "")) == "::archive"
     banner = bool(ARCHIVE_BANNER_RE.search(readme))
     if not (tagged or banner):
         return False, []
@@ -48,11 +83,22 @@ def _archive_findings(core_files: dict, plan_steps: dict, sbs_steps: list) -> tu
         findings.append("ARCHIVE_LIFECYCLE_MISMATCH: README carries the ARCHIVED banner but lifecycle is not ::archive")
     if not banner:
         findings.append("ARCHIVE_BANNER_MISSING: README lacks `> **ARCHIVED YYYY-MM-DD**` under its title")
+    row = status_row_of(texts.get("readme", ""))
+    if row is None or not ARCHIVE_STATUS_ROW_VALUE_RE.match(row):
+        findings.append("ARCHIVE_STATUS_ROW_STALE: README status row is not `::archive — archived YYYY-MM-DD.`")
     for label in ("plan", "sbs"):
-        if not ARCHIVE_STATUS_RE.search(read(label)):
-            findings.append(f"ARCHIVE_STATUS_MISSING: {core_files[label].name} lacks `**Status:** ::archive — archived YYYY-MM-DD.`")
-    if not ARCHIVE_LOG_RE.search(read("log")):
-        findings.append(f"ARCHIVE_LOG_MISSING: {core_files['log'].name} lacks a `## YYYYMMDDTTTT — Project Archived` entry")
+        if not ARCHIVE_STATUS_RE.search(unfenced(texts.get(label, ""))):
+            findings.append(f"ARCHIVE_STATUS_MISSING: {names[label]} lacks `**Status:** ::archive — archived YYYY-MM-DD.`")
+    if not ARCHIVE_LOG_RE.search(unfenced(texts.get("log", ""))):
+        findings.append(f"ARCHIVE_LOG_MISSING: {names['log']} lacks a `## YYYYMMDDTTTT — Project Archived` entry")
+    return True, findings
+
+
+def _archive_findings(core_files: dict, plan_steps: dict, sbs_steps: list) -> tuple[bool, list[str]]:
+    texts = {k: p.read_text(encoding="utf-8") for k, p in core_files.items() if p.is_file()}
+    archived, findings = archive_format_findings(texts, {k: p.name for k, p in core_files.items()})
+    if not archived:
+        return False, []
     open_steps = [sn for sn, info in plan_steps.items() if not info["done"]]
     if open_steps:
         findings.append(f"ARCHIVED_WITH_OPEN_STEPS: {', '.join(open_steps)} not ✅ in plan")

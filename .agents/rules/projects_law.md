@@ -2,7 +2,7 @@
 trigger: model_decision
 description: "2mod1 shared law §IV-A, §IV-A-1: Project store contract, open-project.py, Rule 10 currency audit, Rule 11 durable facts, and archiving sequence."
 ---
-# 2mod1 shared law — §IV-A, §IV-A-1: Projects & Artifact Storage (202612221418)
+# 2mod1 shared law — §IV-A, §IV-A-1: Projects & Artifact Storage (202612221429)
 
 ## IV-A. Projects: Configured Project Store Contract
 1. **Single Authoritative Store:** Projects live in the configured project store (`projects_dir` in `2mod1.toml` / `overlay/2mod1.overlay.toml`, or `[stores]` custom command hooks when `project_store = "custom"`). Never maintain a shadow copy.
@@ -13,7 +13,7 @@ description: "2mod1 shared law §IV-A, §IV-A-1: Project store contract, open-pr
 6. **Rule 11 — Land Durable Facts Before Archiving:** Facts true beyond a project's life must land in `memory_dir` or documentation before tagging `::archive`.
 7. **Canonical Archiving Sequence:**
    - Land durable facts (Rule 11).
-   - Run `python3 scripts/close-project.py <slug> --archive --rule11 "<where the durable facts landed>"`. Once every plan step is `✅` and logged and the SBS holds no step, it writes the `> **ARCHIVED YYYY-MM-DD**` banner and `::archive` lifecycle and status rows in `_README_<slug>.md`, a `**Status:** ::archive — archived YYYY-MM-DD.` line in plan & SBS, and a `## YYYYMMDDTTTT — Project Archived` entry in `<slug>_log.md`, then verifies them. Never hand-write these lines.
+   - Run `python3 scripts/close-project.py <slug> --archive --rule11 "<where the durable facts landed>"`. It refuses, changing nothing, unless every plan step is `✅` and has a log entry, the SBS holds no step, each of README, plan and SBS has a `# ` title, the README has a lifecycle row and `audit-project.py` finds nothing else. It then writes the `> **ARCHIVED YYYY-MM-DD**` banner and `::archive` lifecycle and status rows in `_README_<slug>.md`, a `**Status:** ::archive — archived YYYY-MM-DD.` line in plan & SBS, and a `## YYYYMMDDTTTT — Project Archived` entry in `<slug>_log.md`, all four files or none, then verifies them and restores the originals if the verdict is not `ARCHIVED`. Never hand-write these lines: rerunning it completes a project archived only in part.
    - `audit-project.py` and `open-project.py` then report `ARCHIVED`; a project half-archived by hand reports `ARCHIVED — with findings`.
 
 ## IV-A-1. Artifact Storage

@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-# DTG: 202612221424 | STATUS: CURRENT
+# DTG: 202612221428 | STATUS: CURRENT
 from __future__ import annotations
 
 import argparse
 import importlib.util
+import os
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -13,9 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from lib.config import load_config, resolve_path  # noqa: E402
 from lib.dtg import now_dtg  # noqa: E402
 
-DTG_LINE_RE = re.compile(r"\A<!--\s*DTG:\s*\d{12}\s*-->")
-H1_RE = re.compile(r"^# .*$", re.MULTILINE)
-STATUS_LINE_RE = re.compile(r"^\*\*Status:\*\*.*$", re.MULTILINE)
+DTG_LINE_RE = re.compile(r"\A(\s*)<!--\s*DTG:\s*\d{12}\s*-->")
 
 
 FENCE_RE = re.compile(r"^[ \t]{0,3}(`{3,}|~{3,})")
@@ -93,45 +93,87 @@ def _load_audit_module():
     return mod
 
 
+def _read_doc(p: Path) -> tuple[str, bytes]:
+    """(text with LF line ends and no BOM, original bytes)."""
+    raw = p.read_bytes()
+    body = raw[3:] if raw.startswith(b"\xef\xbb\xbf") else raw
+    return body.decode("utf-8").replace("\r\n", "\n"), raw
+
+
+def _encode_like(text: str, original: bytes) -> bytes:
+    """Encode text with the original's BOM and line ends (CRLF if the original used any)."""
+    data = text.replace("\n", "\r\n") if b"\r\n" in original else text
+    out = data.encode("utf-8")
+    return (b"\xef\xbb\xbf" + out) if original.startswith(b"\xef\xbb\xbf") else out
+
+
 def _bump_dtg(text: str, dtg: str) -> str:
     if DTG_LINE_RE.match(text):
-        return DTG_LINE_RE.sub(f"<!-- DTG: {dtg} -->", text, count=1)
+        return DTG_LINE_RE.sub(lambda m: f"{m.group(1)}<!-- DTG: {dtg} -->", text, count=1)
     return f"<!-- DTG: {dtg} -->\n{text}"
 
 
-def _after_h1(text: str, line: str) -> str:
-    m = H1_RE.search(text)
-    if not m:
-        return text.rstrip("\n") + f"\n\n{line}\n"
-    return text[: m.end()] + f"\n\n{line}" + text[m.end():]
+def _replace_first(audit, pattern: re.Pattern, text: str, line: str) -> str | None:
+    """Replace the first unfenced match of pattern with line; None when there is none."""
+    m = pattern.search(audit.unfenced(text))
+    return None if m is None else text[: m.start()] + line + text[m.end():]
+
+
+def _insert_after(audit, pattern: re.Pattern, text: str, line: str) -> str | None:
+    """Insert line after the first unfenced match of pattern (one blank line between); None when there is none."""
+    m = pattern.search(audit.unfenced(text))
+    return None if m is None else text[: m.end()] + f"\n\n{line}" + text[m.end():]
+
+
+def _write_all(changes: dict[Path, bytes], originals: dict[Path, bytes]) -> None:
+    """Write every file or none: stage each beside its target (keeping its mode), then rename each into place.
+    A failure while staging leaves the targets untouched; a failure while renaming restores the ones renamed."""
+    staged: dict[Path, Path] = {}
+    try:
+        for path, data in changes.items():
+            tmp = path.with_name(f".{path.name}.archive-tmp")
+            tmp.write_bytes(data)
+            shutil.copymode(path, tmp)
+            staged[path] = tmp
+    except OSError:
+        for tmp in staged.values():
+            tmp.unlink(missing_ok=True)
+        raise
+    done: list[Path] = []
+    try:
+        for path, tmp in staged.items():
+            os.replace(tmp, path)
+            done.append(path)
+    except OSError:
+        _restore(done, originals)
+        for path, tmp in staged.items():
+            if path not in done:
+                tmp.unlink(missing_ok=True)
+        raise
+
+
+def _restore(paths: list[Path], originals: dict[Path, bytes]) -> None:
+    for path in paths:
+        path.write_bytes(originals[path])
 
 
 def archive_project(root: Path, cfg: dict, slug: str, rule11: str, dtg: str) -> int:
-    """Canonical Archiving Sequence (projects_law.md §IV-A.7) in one defined format, written only after every
-    precondition holds, then verified by audit-project.py. Rule 11 itself is the agent's work: --rule11 records
+    """Canonical Archiving Sequence (projects_law.md §IV-A.7) in one defined format. Writes all four documents
+    or none, then verifies the ARCHIVED verdict and restores the originals if it is not reached. Completes a
+    project whose archive format is only partly present. Rule 11 itself is the agent's work: --rule11 records
     where the durable facts landed."""
     audit = _load_audit_module()
     proj_dir = resolve_path(root, cfg, "projects_dir") / slug
     pre = audit.audit_one_project(root, cfg, slug)
-    if pre.get("archived"):
-        if pre["verdict"] == "ARCHIVED":
-            print(f"ARCHIVE_OK: {slug} already archived; nothing written.")
-            return 0
-        print(f"ARCHIVE_REFUSED: {slug} is partly archived; fix these by hand:", file=sys.stderr)
-        for f in pre["findings"]:
-            print(f"  - {f}", file=sys.stderr)
-        return 1
-    refusals = list(pre["findings"])
+    if pre["verdict"] == "ARCHIVED":
+        print(f"ARCHIVE_OK: {slug} already archived; nothing written.")
+        return 0
+    # A partly archived project may be completed; any other finding blocks the archive.
+    refusals = [f for f in pre["findings"] if not f.startswith("ARCHIVE_")]
     open_steps = [sn for sn, info in pre.get("plan_steps", {}).items() if not info["done"]]
-    if open_steps:
+    if open_steps and not any(f.startswith("ARCHIVED_WITH_OPEN_STEPS") for f in refusals):
         refusals.append(f"OPEN_STEPS: {', '.join(open_steps)} not ✅ in plan (close each with --step first)")
-    log_p = proj_dir / f"{slug}_log.md"
-    log_text = log_p.read_text(encoding="utf-8") if log_p.is_file() else ""
-    unlogged = [sn for sn in pre.get("plan_steps", {})
-                if not re.search(rf"^##[ \t]+.*\b{re.escape(sn)}(?!\.\d)\b", log_text, re.MULTILINE)]
-    if unlogged:
-        refusals.append(f"LOG_MISSING_STEP: {', '.join(unlogged)} lack a level-2 heading in {log_p.name}")
-    if pre.get("sbs_steps"):
+    if pre.get("sbs_steps") and not any(f.startswith("ARCHIVED_SBS_NOT_EMPTY") for f in refusals):
         refusals.append(f"SBS_NOT_EMPTY: {', '.join(s['sn'] for s in pre['sbs_steps'])} still in SBS")
     files = {
         "readme": proj_dir / f"_README_{slug}.md",
@@ -139,10 +181,23 @@ def archive_project(root: Path, cfg: dict, slug: str, rule11: str, dtg: str) -> 
         "sbs": proj_dir / f"{slug}_sbs.md",
         "log": proj_dir / f"{slug}_log.md",
     }
-    texts = {k: p.read_text(encoding="utf-8") for k, p in files.items() if p.is_file()}
-    readme = texts.get("readme", "")
-    if audit.lifecycle_of(readme) is None:
+    if refusals and any(f.startswith(("MISSING_PROJECT_DIR", "MISSING_CORE_DOC")) for f in refusals):
+        for r in refusals:
+            print(f"ARCHIVE_REFUSED: {r}", file=sys.stderr)
+        return 1
+    texts: dict[str, str] = {}
+    originals: dict[Path, bytes] = {}
+    for k, path in files.items():
+        texts[k], originals[path] = _read_doc(path)
+    unlogged = [sn for sn in pre.get("plan_steps", {})
+                if not re.search(rf"^##[ \t]+.*\b{re.escape(sn)}(?!\.\d)\b", audit.unfenced(texts["log"]), re.MULTILINE)]
+    if unlogged:
+        refusals.append(f"LOG_MISSING_STEP: {', '.join(unlogged)} lack a level-2 heading in {files['log'].name}")
+    if audit.lifecycle_of(texts["readme"]) is None:
         refusals.append("LIFECYCLE_ROW_MISSING: README Properties table has no `| lifecycle | ... |` row")
+    for k in ("readme", "plan", "sbs"):
+        if not audit.H1_RE.search(audit.unfenced(texts[k])):
+            refusals.append(f"TITLE_MISSING: {files[k].name} has no `# ` title line to put the archive line under")
     if refusals:
         for r in refusals:
             print(f"ARCHIVE_REFUSED: {r}", file=sys.stderr)
@@ -150,29 +205,41 @@ def archive_project(root: Path, cfg: dict, slug: str, rule11: str, dtg: str) -> 
 
     day = f"{dtg[0:4]}-{dtg[4:6]}-{dtg[6:8]}"
     status = f"::archive — archived {day}."
-    readme = audit.LIFECYCLE_ROW_RE.sub("| lifecycle | ::archive |", readme, count=1)
-    if audit.STATUS_ROW_RE.search(readme):
-        readme = audit.STATUS_ROW_RE.sub(f"| status | {status} |", readme, count=1)
-    readme = _after_h1(readme, f"> **ARCHIVED {day}**")
-    new = {"readme": readme}
+    new = dict(texts)
+    r = new["readme"]
+    r = _replace_first(audit, audit.LIFECYCLE_ROW_RE, r, "| lifecycle | ::archive |")
+    r = (_replace_first(audit, audit.STATUS_ROW_RE, r, f"| status | {status} |")
+         or r.replace("| lifecycle | ::archive |", f"| lifecycle | ::archive |\n| status | {status} |", 1))
+    if not audit.ARCHIVE_BANNER_RE.search(audit.unfenced(r)):
+        r = _insert_after(audit, audit.H1_RE, r, f"> **ARCHIVED {day}**")
+    new["readme"] = r
     for k in ("plan", "sbs"):
-        t = texts[k]
-        line = f"**Status:** {status}"
-        new[k] = STATUS_LINE_RE.sub(line, t, count=1) if STATUS_LINE_RE.search(t) else _after_h1(t, line)
-    steps = ", ".join(pre.get("plan_steps", {}).keys())
-    new["log"] = texts["log"].rstrip("\n") + (
-        f"\n\n## {dtg} — Project Archived\n- Steps closed: {steps}.\n- Rule 11: {rule11.strip()}\n"
-    )
-    for k, p in files.items():
-        p.write_text(_bump_dtg(new[k], dtg), encoding="utf-8")
+        t = new[k]
+        if not audit.ARCHIVE_STATUS_RE.search(audit.unfenced(t)):
+            line = f"**Status:** {status}"
+            t = _replace_first(audit, audit.STATUS_LINE_RE, t, line) or _insert_after(audit, audit.H1_RE, t, line)
+        new[k] = t
+    if not audit.ARCHIVE_LOG_RE.search(audit.unfenced(new["log"])):
+        steps = ", ".join(pre.get("plan_steps", {}).keys())
+        new["log"] = new["log"].rstrip("\n") + (
+            f"\n\n## {dtg} — Project Archived\n- Steps closed: {steps}.\n- Rule 11: {rule11.strip()}\n"
+        )
+    changes = {files[k]: _encode_like(_bump_dtg(new[k], dtg), originals[files[k]])
+               for k in files if new[k] != texts[k]}
+    try:
+        _write_all(changes, originals)
+    except OSError as exc:
+        print(f"ARCHIVE_FAIL: {slug}: {exc}; no document changed.", file=sys.stderr)
+        return 1
 
     post = audit.audit_one_project(root, cfg, slug)
     if post["verdict"] != "ARCHIVED":
-        print(f"ARCHIVE_FAIL: {slug} verdict {post['verdict']} after writing:", file=sys.stderr)
+        _restore(list(changes), originals)
+        print(f"ARCHIVE_FAIL: {slug} verdict {post['verdict']} after writing; originals restored:", file=sys.stderr)
         for f in post["findings"]:
             print(f"  - {f}", file=sys.stderr)
         return 1
-    print(f"ARCHIVE_OK: {slug} archived {day}: README banner and lifecycle, plan and SBS status, log entry; audit verdict ARCHIVED.")
+    print(f"ARCHIVE_OK: {slug} archived {day}: README banner, lifecycle and status rows, plan and SBS status, log entry; audit verdict ARCHIVED.")
     return 0
 
 

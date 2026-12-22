@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
-# DTG: 202612221417 | STATUS: CURRENT
+# DTG: 202612221428 | STATUS: CURRENT
 """Archived projects: audit-project.py and open-project.py report ARCHIVED, and close-project.py --archive writes
 the README banner, the plan and SBS status lines and the log entry in one format, then verifies them."""
 from __future__ import annotations
 
+import importlib.util
+import os
+import re
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -66,10 +70,12 @@ class TestArchiveWrites(ArchiveCase):
             self.assertTrue(self.p(kind).read_text(encoding="utf-8").startswith(f"<!-- DTG: {NOW} -->"), kind)
 
     def test_open_steps_refuse_and_write_nothing(self) -> None:
+        self.close_all_steps()
+        self.p("plan").write_text(self.p("plan").read_text(encoding="utf-8").replace("- S1. ✅ ", "- S1. "), encoding="utf-8")
         before = self.snapshot()
         res = _run(self.ws, "close-project.py", SLUG, "--archive", "--rule11", "x", "--now", NOW)
         self.assertEqual(res.returncode, 1)
-        self.assertIn("ARCHIVE_REFUSED", res.stderr)
+        self.assertIn("ARCHIVE_REFUSED: OPEN_STEPS: S1", res.stderr)
         self.assertEqual(self.snapshot(), before)
 
     def test_sbs_step_left_refuses(self) -> None:
@@ -78,6 +84,7 @@ class TestArchiveWrites(ArchiveCase):
         before = self.snapshot()
         res = _run(self.ws, "close-project.py", SLUG, "--archive", "--rule11", "x", "--now", NOW)
         self.assertEqual(res.returncode, 1)
+        self.assertIn("ARCHIVE_REFUSED: SBS_NOT_EMPTY: S1", res.stderr)
         self.assertEqual(self.snapshot(), before)
 
     def test_unlogged_step_refuses(self) -> None:
@@ -150,6 +157,147 @@ class TestArchivedVerdict(ArchiveCase):
     def test_live_project_still_opens_ready(self) -> None:
         op = _run(self.ws, "open-project.py", SLUG)
         self.assertIn("OPEN — ready", op.stdout)
+
+
+class TestArchiveReviewFixes(ArchiveCase):
+    """Peer review 202612221423 (findings 1-7)."""
+
+    def archive(self, now: str = NOW) -> subprocess.CompletedProcess:
+        return _run(self.ws, "close-project.py", SLUG, "--archive", "--rule11", "x", "--now", now)
+
+    def test_banner_sits_right_under_the_title(self) -> None:
+        self.close_all_steps()
+        self.assertEqual(self.archive().returncode, 0)
+        lines = self.p("readme").read_text(encoding="utf-8").split("\n")
+        i = lines.index(f"# Project: {SLUG}")
+        self.assertEqual(lines[i + 1:i + 3], ["", "> **ARCHIVED 2026-11-20**"])
+        plan = self.p("plan").read_text(encoding="utf-8").split("\n")
+        j = next(n for n, x in enumerate(plan) if x.startswith("# "))
+        self.assertEqual(plan[j + 2], "**Status:** ::archive — archived 2026-11-20.")
+
+    def test_existing_status_line_is_replaced_not_duplicated(self) -> None:
+        self.close_all_steps()
+        plan = self.p("plan").read_text(encoding="utf-8")
+        self.p("plan").write_text(plan.replace(f"# Project Plan: {SLUG}\n", f"# Project Plan: {SLUG}\n\n- **Status:** active\n"), encoding="utf-8")
+        self.assertEqual(self.archive().returncode, 0)
+        text = self.p("plan").read_text(encoding="utf-8")
+        self.assertNotIn("active", text)
+        self.assertEqual(text.count("**Status:**"), 1)
+
+    def test_missing_title_refuses_and_writes_nothing(self) -> None:
+        self.close_all_steps()
+        self.p("sbs").write_text(self.p("sbs").read_text(encoding="utf-8").replace(f"# Project SBS: {SLUG}\n", ""), encoding="utf-8")
+        before = self.snapshot()
+        res = self.archive()
+        self.assertEqual(res.returncode, 1)
+        self.assertIn("TITLE_MISSING", res.stderr)
+        self.assertEqual(self.snapshot(), before)
+
+    def test_fenced_banner_and_status_do_not_count(self) -> None:
+        readme = self.p("readme").read_text(encoding="utf-8")
+        example = "\n```markdown\n> **ARCHIVED 2026-11-20**\n| lifecycle | ::archive |\n```\n"
+        self.p("readme").write_text(readme + example, encoding="utf-8")
+        op = _run(self.ws, "open-project.py", SLUG)
+        self.assertIn("OPEN — ready", op.stdout)
+        self.close_all_steps()
+        self.assertEqual(self.archive().returncode, 0)
+        text = self.p("readme").read_text(encoding="utf-8")
+        self.assertTrue(text.endswith(example), "the fenced example must be left as written")
+        self.assertEqual(text.count("> **ARCHIVED 2026-11-20**"), 2)
+
+    def test_backticked_and_capitalized_lifecycle_archives(self) -> None:
+        self.close_all_steps()
+        readme = self.p("readme").read_text(encoding="utf-8")
+        self.p("readme").write_text(readme.replace("| lifecycle | ::current |", "| Lifecycle | `::current` (active) |"), encoding="utf-8")
+        res = self.archive()
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertIn("| lifecycle | ::archive |", self.p("readme").read_text(encoding="utf-8"))
+
+    def test_missing_status_row_is_inserted(self) -> None:
+        self.close_all_steps()
+        readme = self.p("readme").read_text(encoding="utf-8")
+        self.p("readme").write_text(re.sub(r"^\| status \|.*\n", "", readme, flags=re.M), encoding="utf-8")
+        self.assertEqual(self.archive().returncode, 0)
+        self.assertIn("| lifecycle | ::archive |\n| status | ::archive — archived 2026-11-20. |", self.p("readme").read_text(encoding="utf-8"))
+
+    def test_stale_status_row_is_an_audit_finding(self) -> None:
+        self.close_all_steps()
+        self.assertEqual(self.archive().returncode, 0)
+        readme = self.p("readme").read_text(encoding="utf-8")
+        self.p("readme").write_text(readme.replace("| status | ::archive — archived 2026-11-20. |", "| status | active |"), encoding="utf-8")
+        au = _run(self.ws, "audit-project.py", SLUG)
+        self.assertEqual(au.returncode, 1)
+        self.assertIn("ARCHIVE_STATUS_ROW_STALE", au.stdout)
+
+    def test_partly_archived_project_is_completed(self) -> None:
+        self.close_all_steps()
+        readme = self.p("readme").read_text(encoding="utf-8")
+        self.p("readme").write_text(readme.replace("| lifecycle | ::current |", "| lifecycle | ::archive |"), encoding="utf-8")
+        op = _run(self.ws, "open-project.py", SLUG)
+        self.assertTrue(op.stdout.startswith(f"ARCHIVED — with findings ({SLUG})"), op.stdout)
+        self.assertIn("Findings:", op.stdout)
+        res = self.archive()
+        self.assertEqual(res.returncode, 0, res.stderr)
+        au = _run(self.ws, "audit-project.py", SLUG)
+        self.assertTrue(au.stdout.startswith(f"ARCHIVED: {SLUG} (CLEAN"), au.stdout)
+
+    def test_bom_file_is_refused_by_the_audit_before_any_write(self) -> None:
+        self.close_all_steps()
+        p = self.p("plan")
+        p.write_bytes(b"\xef\xbb\xbf" + p.read_bytes())
+        before = self.snapshot()
+        res = self.archive()
+        self.assertEqual(res.returncode, 1)
+        self.assertIn("DTG_INVALID", res.stderr)
+        self.assertEqual(self.snapshot(), before)
+
+    def test_crlf_and_mode_are_kept(self) -> None:
+        self.close_all_steps()
+        p = self.p("plan")
+        p.write_bytes(p.read_bytes().replace(b"\n", b"\r\n"))
+        os.chmod(p, 0o600)
+        res = self.archive()
+        self.assertEqual(res.returncode, 0, res.stderr)
+        raw = p.read_bytes()
+        self.assertTrue(raw.startswith(b"<!-- DTG: " + NOW.encode() + b" -->\r\n"), raw[:60])
+        self.assertEqual(raw.count(b"<!-- DTG:"), 1)
+        self.assertNotIn(b"\n", raw.replace(b"\r\n", b""))
+        self.assertEqual(stat.S_IMODE(p.stat().st_mode), 0o600)
+
+    def test_all_lists_archived_as_clean(self) -> None:
+        self.close_all_steps()
+        self.assertEqual(self.archive().returncode, 0)
+        au = _run(self.ws, "audit-project.py", "--all")
+        self.assertIn(f"ARCHIVED: {SLUG} (CLEAN", au.stdout)
+
+    def test_failed_rename_leaves_every_document_unchanged(self) -> None:
+        self.close_all_steps()
+        before = self.snapshot()
+        spec = importlib.util.spec_from_file_location("close_project_rollback", self.ws / "scripts" / "close-project.py")
+        mod = importlib.util.module_from_spec(spec)
+        assert spec and spec.loader
+        spec.loader.exec_module(mod)
+        real, calls = os.replace, []
+
+        def flaky(src, dst):
+            calls.append(dst)
+            if len(calls) == 3:
+                raise OSError("disk full")
+            return real(src, dst)
+
+        old_cwd = os.getcwd()
+        os.chdir(self.ws)
+        mod.os.replace = flaky
+        try:
+            root, cfg, _ = mod.load_config()
+            code = mod.archive_project(root, cfg, SLUG, "x", NOW)
+        finally:
+            mod.os.replace = real
+            os.chdir(old_cwd)
+        self.assertEqual(code, 1)
+        self.assertEqual(len(calls), 3)
+        self.assertEqual(self.snapshot(), before)
+        self.assertEqual(sorted(x.name for x in self.pdir.iterdir() if x.name.endswith(".archive-tmp")), [])
 
 
 if __name__ == "__main__":
