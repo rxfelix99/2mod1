@@ -1,4 +1,4 @@
-<!-- DTG: 202611221813 -->
+<!-- DTG: 202612221426 -->
 # Chapter 5 — What Do I Do Next? Getting to Know `2mod1`
 
 > **Lay Down the Law.**
@@ -35,7 +35,7 @@ Ask a concrete question about your Mac and enforce `[measured]` vs. `[inferred]`
 Run a governed project lifecycle step by step:
 > *"Run `/open-project sample_onboarding`, explain the conformance output, present `S0` with its `Paste:` contract, and guide me through closing `S0` into the log."*
 
-**Checks:** The `_README` → `_plan` → `_sbs` → `_log` triad and `close-project.py` refusal when log evidence, plan `✅`, or step-by-step (SBS) removal is missing.
+**Checks:** The `_README` → `_plan` → `_sbs` → `_log` triad and `close-project.py` refusal when the step's log entry lacks its heading, a `**Run by:**` line or a non-empty fenced block of output, when the plan lacks `✅`, or when the step is still in the step-by-step (SBS) file. The script checks that evidence is present, not that it is true.
 
 ### Stage 5 — Memory Curation and Fault-Ledger Growth
 Store one operational convention and inspect the fault ledger:

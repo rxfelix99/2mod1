@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202612221417 | STATUS: CURRENT
+# DTG: 202612221424 | STATUS: CURRENT
 from __future__ import annotations
 
 import argparse
@@ -16,6 +16,72 @@ from lib.dtg import now_dtg  # noqa: E402
 DTG_LINE_RE = re.compile(r"\A<!--\s*DTG:\s*\d{12}\s*-->")
 H1_RE = re.compile(r"^# .*$", re.MULTILINE)
 STATUS_LINE_RE = re.compile(r"^\*\*Status:\*\*.*$", re.MULTILINE)
+
+
+FENCE_RE = re.compile(r"^[ \t]{0,3}(`{3,}|~{3,})")
+RUN_BY_RE = re.compile(r"^\s*(?:[-*]\s+)?\*\*Run by:\*\*[ \t]*(.*?)[ \t]*$", re.MULTILINE)
+
+
+def _log_entries(log_text: str) -> list[tuple[str, list[str]]]:
+    """Level-2 entries of a log as (heading, body lines). A `## ` line inside a fenced block is output, not a heading."""
+    entries: list[tuple[str, list[str]]] = []
+    fence: str | None = None
+    for line in log_text.split("\n"):
+        m = FENCE_RE.match(line)
+        if fence is None and line.startswith("## "):
+            entries.append((line, []))
+            continue
+        if m:
+            mark = m.group(1)
+            if fence is None:
+                fence = mark
+            elif mark[0] == fence[0] and len(mark) >= len(fence) and not line.strip()[len(mark):].strip():
+                fence = None
+        if entries:
+            entries[-1][1].append(line)
+    return entries
+
+
+def _fenced_output(body: list[str]) -> bool:
+    """True when the body holds a closed fenced block with at least one non-blank line inside."""
+    fence: str | None = None
+    inner: list[str] = []
+    for line in body:
+        m = FENCE_RE.match(line)
+        if fence is None:
+            if m:
+                fence, inner = m.group(1), []
+            continue
+        if m and m.group(1)[0] == fence[0] and len(m.group(1)) >= len(fence) and not line.strip()[len(m.group(1)):].strip():
+            if any(x.strip() for x in inner):
+                return True
+            fence = None
+            continue
+        inner.append(line)
+    return False
+
+
+def step_evidence_errors(log_text: str, sn: str, log_name: str) -> list[str]:
+    """A closed step's log entry needs a `## ... SN` heading, a **Run by:** line naming who ran it, and a
+    non-empty fenced block of the step's output (workflow_law.md §IV-A-2). Any one matching entry may carry them."""
+    head_re = re.compile(rf"^##[ \t]+.*\b{re.escape(sn)}(?!\.\d)\b")
+    entries = [body for head, body in _log_entries(log_text) if head_re.match(head)]
+    if not entries:
+        return [f"LOG_MISSING_STEP: {sn} lacks a level-2 heading in {log_name}"]
+
+    def has_run_by(body: list[str]) -> bool:
+        for m in RUN_BY_RE.finditer("\n".join(body)):
+            who = m.group(1).strip()
+            if who and not (who.startswith("<") and who.endswith(">")):
+                return True
+        return False
+
+    errors: list[str] = []
+    if not any(has_run_by(b) for b in entries):
+        errors.append(f"LOG_RUN_BY_MISSING: {sn} entry in {log_name} lacks a `**Run by:** <who ran it>` line")
+    if not any(_fenced_output(b) for b in entries):
+        errors.append(f"LOG_EVIDENCE_MISSING: {sn} entry in {log_name} lacks a non-empty fenced block of the step's output")
+    return errors
 
 
 def _load_audit_module():
@@ -150,8 +216,10 @@ def main(argv: list[str] | None = None) -> int:
 
     sn = args.step.strip()
     sn_re = re.escape(sn)
-    if not log_p.is_file() or not re.search(rf"^##[ \t]+.*\b{sn_re}(?!\.\d)\b", log_p.read_text(encoding="utf-8"), re.MULTILINE):
+    if not log_p.is_file():
         errors.append(f"LOG_MISSING_STEP: {sn} lacks a level-2 heading in {log_p.name}")
+    else:
+        errors.extend(step_evidence_errors(log_p.read_text(encoding="utf-8"), sn, log_p.name))
 
     if not plan_p.is_file():
         errors.append(f"MISSING_PLAN: {plan_p.name}")
@@ -172,7 +240,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"CLOSE_FAIL: {e}", file=sys.stderr)
         return 1
 
-    print(f"CLOSE_OK: {slug} {sn} verified in log, marked ✅ in plan, and removed from SBS.")
+    print(f"CLOSE_OK: {slug} {sn} logged with Run by and output evidence, marked ✅ in plan, and removed from SBS.")
     return 0
 
 

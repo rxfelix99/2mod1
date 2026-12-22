@@ -1,4 +1,4 @@
-<!-- DTG: 202612221418 -->
+<!-- DTG: 202612221426 -->
 # Chapter 4 — Walkthroughs (`UC1`–`UC7`)
 
 Each walkthrough corresponds to a verified core use case (`UC1`–`UC7`).
@@ -19,7 +19,7 @@ Projects follow a strict three-document split (`_plan` with unbolded `- SN.` ind
 ```bash
 python3 scripts/open-project.py sample_onboarding
 ```
-**EXPECT:** `OPEN — ready (sample_onboarding)` naming `S0`. Execute `S0`, paste `[measured]` output into `overlay/projects/sample_onboarding/sample_onboarding_log.md` under `## <DTG> · S0 ✅`, mark `S0` `✅` in `_plan.md`, remove `S0` from `_sbs.md`, then run:
+**EXPECT:** `OPEN — ready (sample_onboarding)` naming `S0`. Execute `S0`, add an entry `## <DTG> · S0 ✅` to `overlay/projects/sample_onboarding/sample_onboarding_log.md` holding `**Run by:** <you or the agent>` and the `[measured]` output in a fenced block, mark `S0` `✅` in `_plan.md`, remove `S0` from `_sbs.md`, then run:
 ```bash
 python3 scripts/close-project.py sample_onboarding --step S0
 ```

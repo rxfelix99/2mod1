@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202611221740 | STATUS: CURRENT
+# DTG: 202612221425 | STATUS: CURRENT
 from __future__ import annotations
 
 import shutil
@@ -28,7 +28,7 @@ class TestProjectLifecycle(unittest.TestCase):
             # Perform valid closure edits
             pdir = ws / "projects" / "sample_onboarding"
             log_p = pdir / "sample_onboarding_log.md"
-            log_p.write_text(log_p.read_text(encoding="utf-8") + "\n## 202611180937 · S0 ✅\n- Verified.\n", encoding="utf-8")
+            log_p.write_text(log_p.read_text(encoding="utf-8") + "\n## 202611180937 · S0 ✅\n**Run by:** Scipio\n```text\nVERIFY_OK\n```\n", encoding="utf-8")
             plan_p = pdir / "sample_onboarding_plan.md"
             plan_p.write_text(plan_p.read_text(encoding="utf-8").replace("- S0. ", "- S0. ✅ "), encoding="utf-8")
             sbs_p = pdir / "sample_onboarding_sbs.md"
