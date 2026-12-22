@@ -1,4 +1,4 @@
-<!-- DTG: 202611221813 -->
+<!-- DTG: 202612221452 -->
 # Chapter 0 — What Will This Do for Me?
 
 > **Lay Down the Law.**
@@ -46,4 +46,4 @@ When a project finishes (**Rule 11**, `projects_law.md` §IV-A), facts that outl
 To run on a single standard Mac with consumer plans, `2mod1` excludes heavy external dependencies:
 - **No proprietary personal knowledge management (PKM) or enterprise modeling GUI:** Replaces paid document databases and architecture/timeline GUIs with plain Markdown under Git and a local SQLite Full-Text Search 5 (FTS5) index (`.2mod1/index.sqlite3`).
 - **No local GPU weight server:** Requires no 70B+ local weights or background inference daemons (and no vector Retrieval-Augmented Generation (RAG) stack).
-- **No global dotfile sprawl:** Writes nothing to, and reads nothing by default from, `~/.claude/` or `~/.gemini/`. Everything loads from the workspace directory.
+- **No global dotfile sprawl:** Writes nothing to `~/.claude/` or `~/.gemini/`; its law, skills and memory load from the workspace directory. Each harness still adds its own user layer on top, and 2mod1 leaves it in place: your global `~/.claude/CLAUDE.md` (or Antigravity's global file), your personal skills, your account's claude.ai connectors, your user-scope MCP servers and your user settings. The one exception is Claude Code's auto memory, which the workspace's `.claude/settings.json` turns off (`"autoMemoryEnabled": false`) because 2mod1 keeps its own memory in `memory_dir`; to see what your user layer adds, run `/context` and `/mcp` in a session.

@@ -1,4 +1,4 @@
-<!-- DTG: 202612171518 -->
+<!-- DTG: 202612221452 -->
 # Chapter 3 — Connecting Harnesses and Agents
 
 ## 3.1 Division of Labor Between Two Executives
@@ -24,8 +24,8 @@ python3 scripts/watch.py --status
 This enables **Sequential Naval Watch** (`overlay/WATCH.md` holds the single `**On watch: <Agent>**` marker) and **Read-Only Cross-Vendor Peer Review** (`scripts/peer-review.py`). One captain, two executive officers, and one watch at a time: only the on-watch executive writes to shared memory or projects while the off-watch executive recharges its 5-hour and weekly quota pools and serves as a read-only reviewer.
 
 ## 3.4 Verification of Workspace-Only Loading
-`2mod1` writes nothing to `~/.claude/` or `~/.gemini/`. Verify isolation inside a fresh workspace session:
-- **Claude Code:** Run `/context` inside `2mod1/` and confirm only workspace `CLAUDE.md`, `AGENTS.md`, `roleplay_law.md`, and `overlay/*` files appear.
+`2mod1` writes nothing to `~/.claude/` or `~/.gemini/`, and turns off Claude Code's auto memory for the workspace. Each harness still loads your user layer (global instruction file, personal skills, account connectors, user-scope MCP servers; Chapter 0 §0.4). Verify the workspace files load:
+- **Claude Code:** Run `/context` inside `2mod1/` and confirm the workspace `CLAUDE.md`, `AGENTS.md`, `roleplay_law.md` and `overlay/*` files appear; any other memory file listed (such as `~/.claude/CLAUDE.md`) comes from your user layer, not from 2mod1.
 - **Tool-Free Sentinel Probe:** Generate the read-only load probes for your configured mode:
   ```bash
   python3 scripts/extract-personality.py --agent exec_b --verify-load-prompt
