@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202612221428 | STATUS: CURRENT
+# DTG: 202612221455 | STATUS: CURRENT
 from __future__ import annotations
 
 import argparse
@@ -18,41 +18,47 @@ from lib.dtg import now_dtg  # noqa: E402
 DTG_LINE_RE = re.compile(r"\A(\s*)<!--\s*DTG:\s*\d{12}\s*-->")
 
 
-FENCE_RE = re.compile(r"^[ \t]{0,3}(`{3,}|~{3,})")
 RUN_BY_RE = re.compile(r"^\s*(?:[-*]\s+)?\*\*Run by:\*\*[ \t]*(.*?)[ \t]*$", re.MULTILINE)
+STEP_ID_RE = re.compile(r"\bS\d+(?:\.\d+)?\b")
+HEADING2_RE = re.compile(r"^##[ \t]")
+DATED_HEADING2_RE = re.compile(r"^##[ \t]+\d{12}\b")
 
 
-def _log_entries(log_text: str) -> list[tuple[str, list[str]]]:
-    """Level-2 entries of a log as (heading, body lines). A `## ` line inside a fenced block is output, not a heading."""
+def _log_entries(audit, log_text: str) -> list[tuple[str, list[str]]]:
+    """Level-2 entries of a log as (heading, body lines). A `##` line inside a fenced block is output, not a
+    heading, except a dated `## YYYYMMDDTTTT` heading: it always starts an entry, so a fence an earlier entry
+    left open cannot swallow the entries after it."""
     entries: list[tuple[str, list[str]]] = []
     fence: str | None = None
     for line in log_text.split("\n"):
-        m = FENCE_RE.match(line)
-        if fence is None and line.startswith("## "):
+        if HEADING2_RE.match(line) and (fence is None or DATED_HEADING2_RE.match(line)):
+            fence = None
             entries.append((line, []))
             continue
-        if m:
-            mark = m.group(1)
-            if fence is None:
-                fence = mark
-            elif mark[0] == fence[0] and len(mark) >= len(fence) and not line.strip()[len(mark):].strip():
-                fence = None
+        if fence is None:
+            fence = audit.fence_open(line)
+        elif audit.fence_closes(line, fence):
+            fence = None
         if entries:
             entries[-1][1].append(line)
     return entries
 
 
-def _fenced_output(body: list[str]) -> bool:
+def step_of(heading: str) -> str | None:
+    """The step an entry closes: the first SN in its heading (`## 202612221430 · S1 (after S0)` closes S1)."""
+    m = STEP_ID_RE.search(heading)
+    return m.group(0) if m else None
+
+
+def _fenced_output(audit, body: list[str]) -> bool:
     """True when the body holds a closed fenced block with at least one non-blank line inside."""
     fence: str | None = None
     inner: list[str] = []
     for line in body:
-        m = FENCE_RE.match(line)
         if fence is None:
-            if m:
-                fence, inner = m.group(1), []
+            fence, inner = audit.fence_open(line), []
             continue
-        if m and m.group(1)[0] == fence[0] and len(m.group(1)) >= len(fence) and not line.strip()[len(m.group(1)):].strip():
+        if audit.fence_closes(line, fence):
             if any(x.strip() for x in inner):
                 return True
             fence = None
@@ -61,26 +67,37 @@ def _fenced_output(body: list[str]) -> bool:
     return False
 
 
+def _has_run_by(audit, body: list[str]) -> bool:
+    """A **Run by:** line outside any fenced block, naming someone (not blank, not a <placeholder>)."""
+    for m in RUN_BY_RE.finditer(audit.unfenced("\n".join(body))):
+        who = m.group(1).strip()
+        if who and not (who.startswith("<") and who.endswith(">")):
+            return True
+    return False
+
+
+def step_entries(audit, log_text: str, sn: str) -> list[list[str]]:
+    return [body for head, body in _log_entries(audit, log_text) if step_of(head) == sn]
+
+
 def step_evidence_errors(log_text: str, sn: str, log_name: str) -> list[str]:
-    """A closed step's log entry needs a `## ... SN` heading, a **Run by:** line naming who ran it, and a
-    non-empty fenced block of the step's output (workflow_law.md §IV-A-2). Any one matching entry may carry them."""
-    head_re = re.compile(rf"^##[ \t]+.*\b{re.escape(sn)}(?!\.\d)\b")
-    entries = [body for head, body in _log_entries(log_text) if head_re.match(head)]
+    """A closed step needs one log entry for SN (`## YYYYMMDDTTTT · SN ✅`) that holds both a **Run by:** line
+    naming who ran it and a non-empty fenced block of the step's output (workflow_law.md §IV-A-2)."""
+    audit = _load_audit_module()
+    entries = step_entries(audit, log_text, sn)
     if not entries:
         return [f"LOG_MISSING_STEP: {sn} lacks a level-2 heading in {log_name}"]
-
-    def has_run_by(body: list[str]) -> bool:
-        for m in RUN_BY_RE.finditer("\n".join(body)):
-            who = m.group(1).strip()
-            if who and not (who.startswith("<") and who.endswith(">")):
-                return True
-        return False
-
+    run_by = [_has_run_by(audit, b) for b in entries]
+    output = [_fenced_output(audit, b) for b in entries]
+    if any(r and o for r, o in zip(run_by, output)):
+        return []
     errors: list[str] = []
-    if not any(has_run_by(b) for b in entries):
-        errors.append(f"LOG_RUN_BY_MISSING: {sn} entry in {log_name} lacks a `**Run by:** <who ran it>` line")
-    if not any(_fenced_output(b) for b in entries):
-        errors.append(f"LOG_EVIDENCE_MISSING: {sn} entry in {log_name} lacks a non-empty fenced block of the step's output")
+    if not any(run_by):
+        errors.append(f"LOG_RUN_BY_MISSING: {sn} entry in {log_name} lacks a `**Run by:** <who ran it>` line outside its output")
+    if not any(output):
+        errors.append(f"LOG_EVIDENCE_MISSING: {sn} entry in {log_name} lacks a closed, non-empty fenced block of the step's output")
+    if not errors:
+        errors.append(f"LOG_EVIDENCE_SPLIT: {sn} has its **Run by:** line and its output in different entries of {log_name}; put both in one")
     return errors
 
 
@@ -189,8 +206,7 @@ def archive_project(root: Path, cfg: dict, slug: str, rule11: str, dtg: str) -> 
     originals: dict[Path, bytes] = {}
     for k, path in files.items():
         texts[k], originals[path] = _read_doc(path)
-    unlogged = [sn for sn in pre.get("plan_steps", {})
-                if not re.search(rf"^##[ \t]+.*\b{re.escape(sn)}(?!\.\d)\b", audit.unfenced(texts["log"]), re.MULTILINE)]
+    unlogged = [sn for sn in pre.get("plan_steps", {}) if not step_entries(audit, texts["log"], sn)]
     if unlogged:
         refusals.append(f"LOG_MISSING_STEP: {', '.join(unlogged)} lack a level-2 heading in {files['log'].name}")
     if audit.lifecycle_of(texts["readme"]) is None:

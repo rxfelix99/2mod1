@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202612221427 | STATUS: CURRENT
+# DTG: 202612221455 | STATUS: CURRENT
 from __future__ import annotations
 
 import argparse
@@ -20,7 +20,7 @@ SBS_STEP_RE = re.compile(r"^##\s+(S\d+(?:\.\d+)?)\s+—\s+(.+)$")
 WIKILINK_RE = re.compile(r"\[\[([^\]]+)\]\]")
 # The archive format close-project.py --archive writes and this audit checks (projects_law.md §IV-A.7).
 # Every archive pattern is matched against unfenced() text, so an example inside a fenced block never counts.
-FENCE_RE = re.compile(r"^[ \t]{0,3}(`{3,}|~{3,})")
+FENCE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
 LIFECYCLE_ROW_RE = re.compile(r"^\|[ \t]*lifecycle[ \t]*\|([^|\n]*)\|[ \t]*$", re.MULTILINE | re.IGNORECASE)
 STATUS_ROW_RE = re.compile(r"^\|[ \t]*status[ \t]*\|([^|\n]*)\|[ \t]*$", re.MULTILINE | re.IGNORECASE)
 H1_RE = re.compile(r"^# \S.*$", re.MULTILINE)
@@ -31,21 +31,32 @@ ARCHIVE_STATUS_ROW_VALUE_RE = re.compile(r"^::archive — archived \d{4}-\d{2}-\
 ARCHIVE_LOG_RE = re.compile(r"^## \d{12} — Project Archived$", re.MULTILINE)
 
 
+def fence_open(line: str) -> str | None:
+    """The fence marker a line opens (CommonMark: up to 3 spaces of indent, no tab; a backtick fence's info
+    string holds no backtick, so a one-line ```code``` span opens nothing), or None."""
+    m = FENCE_RE.match(line)
+    if not m or (m.group(1)[0] == "`" and "`" in m.group(2)):
+        return None
+    return m.group(1)
+
+
+def fence_closes(line: str, fence: str) -> bool:
+    """True when line closes a block opened by fence: same character, at least as long, nothing after it."""
+    m = FENCE_RE.match(line)
+    return bool(m) and m.group(1)[0] == fence[0] and len(m.group(1)) >= len(fence) and not m.group(2).strip()
+
+
 def unfenced(text: str) -> str:
     """The text with every line inside a fenced block (fence lines included) blanked; line count is kept, so
     match offsets in the result are offsets in the original."""
     out: list[str] = []
     fence: str | None = None
     for line in text.split("\n"):
-        m = FENCE_RE.match(line)
         if fence is None:
-            if m:
-                fence = m.group(1)
-                out.append(" " * len(line))
-                continue
-            out.append(line)
+            fence = fence_open(line)
+            out.append(line if fence is None else " " * len(line))
             continue
-        if m and m.group(1)[0] == fence[0] and len(m.group(1)) >= len(fence) and not line.strip()[len(m.group(1)):].strip():
+        if fence_closes(line, fence):
             fence = None
         out.append(" " * len(line))
     return "\n".join(out)
