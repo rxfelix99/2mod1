@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202611180930 | STATUS: CURRENT
+# DTG: 202612221412 | STATUS: CURRENT
 from __future__ import annotations
 
 import argparse
@@ -178,8 +178,11 @@ def verify_workspace(root: Path | None = None) -> dict:
         "always_on_claude_bytes": always_on_claude,
         "always_on_agy_bytes": always_on_agy,
         "always_on_max_bytes": max_always_on,
+        "agy_expanded_bytes": expanded_agy,
+        "agy_expanded_max_bytes": rule_max,
         "sentinels": sentinels,
         "watch_status": watch_proc.stdout.strip(),
+        "skill_parity_ok": sync_proc.returncode == 0,
         "skill_parity": sync_proc.stdout.strip(),
         "fts5_ok": fts_ok,
         "errors": errors,
@@ -202,6 +205,17 @@ def main(argv: list[str] | None = None) -> int:
             f"agy_always_on={report['always_on_agy_bytes']}B "
             f"(max {report['always_on_max_bytes']}B) fts5={report['fts5_ok']}"
         )
+        cap = report["always_on_max_bytes"]
+        print(
+            f"headroom: claude={cap - report['always_on_claude_bytes']}B "
+            f"agy={cap - report['always_on_agy_bytes']}B of {cap}B always-on; "
+            f"agy_expanded={report['agy_expanded_max_bytes'] - report['agy_expanded_bytes']}B "
+            f"of {report['agy_expanded_max_bytes']}B (GEMINI.md+includes)"
+        )
+        if report["skill_parity_ok"]:
+            print(f"skill_parity: OK ({report['skill_parity']})")
+        else:
+            print("skill_parity: FAIL (see ERROR: SKILL_PARITY below)")
         print(f"watch: {report['watch_status']}")
         print(f"overlay: {report['overlay_presence']}")
         for warn in report["warnings"]:

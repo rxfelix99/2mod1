@@ -1,4 +1,4 @@
-<!-- DTG: 202612181710 -->
+<!-- DTG: 202612221413 -->
 # Chapter 2 — Installation and Setup
 
 ## 2.1 Prerequisites on a Standard Mac
@@ -25,7 +25,7 @@ python3 scripts/setup-2mod1.py --mode 1mod --harness claude
 **EXPECT:**
 - `SYNCED:` skill count printed (`16` rendered files from `8` canonical skills).
 - `FTS5_INDEX_OK:` document count printed.
-- `VERIFY_OK:` byte totals and `fts5=True` printed.
+- `VERIFY_OK:` byte totals and `fts5=True` printed, then `headroom:` (bytes left in each budget) and `skill_parity: OK`.
 - `git status --short` returns **empty** output.
 
 ## 2.3 Files Created by Setup
@@ -46,7 +46,7 @@ Rerunning `setup-2mod1.py --mode 2mod` (or `--harness agy`) on an existing insta
 ```bash
 python3 scripts/verify-install.py
 ```
-**EXPECT:** Exit code `0`, `VERIFY_OK`, combined always-on bytes `≤ 55000`, expanded `GEMINI.md` + includes `≤ 24000`, skill parity `OK`, and `fts5=True`.
+**EXPECT:** Exit code `0`, `VERIFY_OK`, combined always-on bytes `≤ 55000`, expanded `GEMINI.md` + includes `≤ 24000`, and `fts5=True` on the first line; a `headroom:` line with the bytes left in each budget (negative means over the cap); and `skill_parity: OK`.
 
 ## 2.5 Clean-VM Verification Baseline (`S3.1`)
 `2mod1` was verified end-to-end inside a fresh Tart `2.42.0` `macOS 27.2` (`26B123`) virtual machine configured with stock Gatekeeper (`spctl --global-enable`), standard passworded `sudo`, no Homebrew, and no pre-existing `~/.claude/` or `~/.gemini/` directories:

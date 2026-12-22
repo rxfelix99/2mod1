@@ -1,4 +1,4 @@
-<!-- DTG: 202612181653 -->
+<!-- DTG: 202612221413 -->
 # Section 4 — CLI Scripts Reference (18 Tools)
 
 All scripts in `scripts/` use the Python 3.9+ standard library only (zero third-party dependencies).
@@ -6,7 +6,7 @@ All scripts in `scripts/` use the Python 3.9+ standard library only (zero third-
 | Script | Synopsis and Behavior | Exit Codes |
 |---|---|---|
 | `setup-2mod1.py` | `[--mode 1mod\|2mod] [--harness claude\|agy] [--with-example-overlay] [--check]` — Initializes `overlay/` (updating `mode`/`default_harness` on existing `2mod1.overlay.toml` if passed), seeds memory Git repo, writes an empty `overlay/OVERLAY_LAW.md` with a load sentinel if none exists, compiles skills, builds SQLite Full-Text Search 5 (FTS5) DB, runs `verify-install.py`. | `0` ok, `1` fail |
-| `verify-install.py` | `[--json]` — Checks all 8 sentinel tokens, per-file caps, `AGY_EXPANDED_CAP_EXCEEDED` (`≤ 24,000 B`), combined always-on sums (`≤ 55,000 B`), `sync-skills.py --check`, `watch.py --status`, and SQLite FTS5. | `0` ok, `1` fail |
+| `verify-install.py` | `[--json]` — Checks all 8 sentinel tokens, per-file caps, `AGY_EXPANDED_CAP_EXCEEDED` (`≤ 24,000 B`), combined always-on sums (`≤ 55,000 B`), `sync-skills.py --check`, `watch.py --status`, and SQLite FTS5. Text output adds the bytes left in each budget (`headroom:`) and the parity result (`skill_parity: OK` or `FAIL`). | `0` ok, `1` fail |
 | `watch.py` | `[--status \| --set <exec_a\|exec_b\|none> \| --check-writer <agent>]` — Manages `overlay/WATCH.md`, detects duplicate markers across `AGENTS.md` + `WATCH.md`, refuses `--check-writer` on uninitialized clone. | `0` ok, `1` denied/err, `2` duplicate marker |
 | `sync-skills.py` | `[--check]` — Compiles `skills/` + `overlay/skills/` into `.claude/skills/` and `.agents/skills/`. Refuses unapproved core skill overrides. | `0` ok, `1` mismatch, `2` collision |
 | `open-project.py` | `<slug>` — Runs `audit-project.py` (or `stores.open_project_cmd`), prints structured verdict (`OPEN — ready`, `OPEN — with findings`, `NEEDS REPAIR`) and next `SN` + `Run on:`. | `0` ready/findings, `1` needs repair |
