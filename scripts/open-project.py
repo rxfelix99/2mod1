@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202611180932 | STATUS: CURRENT
+# DTG: 202612221417 | STATUS: CURRENT
 from __future__ import annotations
 
 import argparse
@@ -35,6 +35,14 @@ def main(argv: list[str] | None = None) -> int:
 
     audit_mod = _load_audit_module()
     res = audit_mod.audit_one_project(root, cfg, slug)
+    if res.get("archived"):
+        print(f"{res['verdict']} ({slug})")
+        print("Next: none (project archived; nothing to run)")
+        if res["findings"]:
+            print("Findings:")
+            for f in res["findings"]:
+                print(f"  - {f}")
+        return 1 if res["verdict"] == "NEEDS REPAIR" else 0
     next_sn = next((sn for sn, info in res.get("plan_steps", {}).items() if not info["done"]), None)
     if next_sn:
         info = res["plan_steps"][next_sn]

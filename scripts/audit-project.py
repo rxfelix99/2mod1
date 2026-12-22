@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202612111504 | STATUS: CURRENT
+# DTG: 202612221417 | STATUS: CURRENT
 from __future__ import annotations
 
 import argparse
@@ -18,6 +18,47 @@ STEP_BULLET_RE = re.compile(r"^- (?:✅\s*)?(S\d+(?:\.\d+)?)")
 AMBIGUOUS_STEP_RE = re.compile(r"\bStep\s+\d+\b")
 SBS_STEP_RE = re.compile(r"^##\s+(S\d+(?:\.\d+)?)\s+—\s+(.+)$")
 WIKILINK_RE = re.compile(r"\[\[([^\]]+)\]\]")
+LIFECYCLE_ROW_RE = re.compile(r"^\|\s*lifecycle\s*\|\s*(\S+)\s*\|", re.MULTILINE)
+STATUS_ROW_RE = re.compile(r"^\|\s*status\s*\|.*\|[ \t]*$", re.MULTILINE)
+# The archive format close-project.py --archive writes and this audit checks (projects_law.md §IV-A.7).
+ARCHIVE_BANNER_RE = re.compile(r"^> \*\*ARCHIVED (\d{4}-\d{2}-\d{2})\*\*", re.MULTILINE)
+ARCHIVE_STATUS_RE = re.compile(r"^\*\*Status:\*\* ::archive — archived \d{4}-\d{2}-\d{2}\.$", re.MULTILINE)
+ARCHIVE_LOG_RE = re.compile(r"^## \d{12} — Project Archived$", re.MULTILINE)
+
+
+def lifecycle_of(readme_text: str) -> str | None:
+    m = LIFECYCLE_ROW_RE.search(readme_text)
+    return m.group(1) if m else None
+
+
+def _archive_findings(core_files: dict, plan_steps: dict, sbs_steps: list) -> tuple[bool, list[str]]:
+    """(archived, findings). A project counts as archived when its README lifecycle is ::archive or it carries
+    the ARCHIVED banner; the findings name every part of the archive format that is missing or contradicted."""
+    def read(label: str) -> str:
+        p = core_files[label]
+        return p.read_text(encoding="utf-8") if p.is_file() else ""
+
+    readme = read("readme")
+    tagged = lifecycle_of(readme) == "::archive"
+    banner = bool(ARCHIVE_BANNER_RE.search(readme))
+    if not (tagged or banner):
+        return False, []
+    findings: list[str] = []
+    if not tagged:
+        findings.append("ARCHIVE_LIFECYCLE_MISMATCH: README carries the ARCHIVED banner but lifecycle is not ::archive")
+    if not banner:
+        findings.append("ARCHIVE_BANNER_MISSING: README lacks `> **ARCHIVED YYYY-MM-DD**` under its title")
+    for label in ("plan", "sbs"):
+        if not ARCHIVE_STATUS_RE.search(read(label)):
+            findings.append(f"ARCHIVE_STATUS_MISSING: {core_files[label].name} lacks `**Status:** ::archive — archived YYYY-MM-DD.`")
+    if not ARCHIVE_LOG_RE.search(read("log")):
+        findings.append(f"ARCHIVE_LOG_MISSING: {core_files['log'].name} lacks a `## YYYYMMDDTTTT — Project Archived` entry")
+    open_steps = [sn for sn, info in plan_steps.items() if not info["done"]]
+    if open_steps:
+        findings.append(f"ARCHIVED_WITH_OPEN_STEPS: {', '.join(open_steps)} not ✅ in plan")
+    if sbs_steps:
+        findings.append(f"ARCHIVED_SBS_NOT_EMPTY: {', '.join(s['sn'] for s in sbs_steps)} still in SBS")
+    return True, findings
 
 
 def audit_one_project(root: Path, cfg: dict, slug: str) -> dict:
@@ -105,13 +146,19 @@ def audit_one_project(root: Path, cfg: dict, slug: str) -> dict:
                 findings.append(f"EXECUTED_IN_SBS: {sn} has non-blank Observed:")
             sbs_steps.append({"sn": sn, "title": title.strip(), "executed_in_sbs": bool(obs_val)})
 
-    verdict = "OPEN — ready" if not findings else "OPEN — with findings"
+    archived, arch_findings = _archive_findings(core_files, plan_steps, sbs_steps)
+    findings.extend(arch_findings)
+    if archived:
+        verdict = "ARCHIVED" if not findings else "ARCHIVED — with findings"
+    else:
+        verdict = "OPEN — ready" if not findings else "OPEN — with findings"
     if any(f.startswith(("MISSING_PROJECT_DIR", "MISSING_CORE_DOC", "PLAN_STEP_INDEX_MISSING")) for f in findings):
         verdict = "NEEDS REPAIR"
 
     return {
         "slug": slug,
         "verdict": verdict,
+        "archived": archived,
         "plan_steps": plan_steps,
         "sbs_steps": sbs_steps,
         "findings": findings,

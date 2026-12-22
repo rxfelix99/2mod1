@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-# DTG: 202611271544 | STATUS: CURRENT
+# DTG: 202612221417 | STATUS: CURRENT
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import re
 import subprocess
 import sys
@@ -10,20 +11,132 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from lib.config import load_config, resolve_path  # noqa: E402
+from lib.dtg import now_dtg  # noqa: E402
+
+DTG_LINE_RE = re.compile(r"\A<!--\s*DTG:\s*\d{12}\s*-->")
+H1_RE = re.compile(r"^# .*$", re.MULTILINE)
+STATUS_LINE_RE = re.compile(r"^\*\*Status:\*\*.*$", re.MULTILINE)
+
+
+def _load_audit_module():
+    path = Path(__file__).resolve().parent / "audit-project.py"
+    spec = importlib.util.spec_from_file_location("audit_project_close", path)
+    mod = importlib.util.module_from_spec(spec)
+    assert spec and spec.loader
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _bump_dtg(text: str, dtg: str) -> str:
+    if DTG_LINE_RE.match(text):
+        return DTG_LINE_RE.sub(f"<!-- DTG: {dtg} -->", text, count=1)
+    return f"<!-- DTG: {dtg} -->\n{text}"
+
+
+def _after_h1(text: str, line: str) -> str:
+    m = H1_RE.search(text)
+    if not m:
+        return text.rstrip("\n") + f"\n\n{line}\n"
+    return text[: m.end()] + f"\n\n{line}" + text[m.end():]
+
+
+def archive_project(root: Path, cfg: dict, slug: str, rule11: str, dtg: str) -> int:
+    """Canonical Archiving Sequence (projects_law.md §IV-A.7) in one defined format, written only after every
+    precondition holds, then verified by audit-project.py. Rule 11 itself is the agent's work: --rule11 records
+    where the durable facts landed."""
+    audit = _load_audit_module()
+    proj_dir = resolve_path(root, cfg, "projects_dir") / slug
+    pre = audit.audit_one_project(root, cfg, slug)
+    if pre.get("archived"):
+        if pre["verdict"] == "ARCHIVED":
+            print(f"ARCHIVE_OK: {slug} already archived; nothing written.")
+            return 0
+        print(f"ARCHIVE_REFUSED: {slug} is partly archived; fix these by hand:", file=sys.stderr)
+        for f in pre["findings"]:
+            print(f"  - {f}", file=sys.stderr)
+        return 1
+    refusals = list(pre["findings"])
+    open_steps = [sn for sn, info in pre.get("plan_steps", {}).items() if not info["done"]]
+    if open_steps:
+        refusals.append(f"OPEN_STEPS: {', '.join(open_steps)} not ✅ in plan (close each with --step first)")
+    log_p = proj_dir / f"{slug}_log.md"
+    log_text = log_p.read_text(encoding="utf-8") if log_p.is_file() else ""
+    unlogged = [sn for sn in pre.get("plan_steps", {})
+                if not re.search(rf"^##[ \t]+.*\b{re.escape(sn)}(?!\.\d)\b", log_text, re.MULTILINE)]
+    if unlogged:
+        refusals.append(f"LOG_MISSING_STEP: {', '.join(unlogged)} lack a level-2 heading in {log_p.name}")
+    if pre.get("sbs_steps"):
+        refusals.append(f"SBS_NOT_EMPTY: {', '.join(s['sn'] for s in pre['sbs_steps'])} still in SBS")
+    files = {
+        "readme": proj_dir / f"_README_{slug}.md",
+        "plan": proj_dir / f"{slug}_plan.md",
+        "sbs": proj_dir / f"{slug}_sbs.md",
+        "log": proj_dir / f"{slug}_log.md",
+    }
+    texts = {k: p.read_text(encoding="utf-8") for k, p in files.items() if p.is_file()}
+    readme = texts.get("readme", "")
+    if audit.lifecycle_of(readme) is None:
+        refusals.append("LIFECYCLE_ROW_MISSING: README Properties table has no `| lifecycle | ... |` row")
+    if refusals:
+        for r in refusals:
+            print(f"ARCHIVE_REFUSED: {r}", file=sys.stderr)
+        return 1
+
+    day = f"{dtg[0:4]}-{dtg[4:6]}-{dtg[6:8]}"
+    status = f"::archive — archived {day}."
+    readme = audit.LIFECYCLE_ROW_RE.sub("| lifecycle | ::archive |", readme, count=1)
+    if audit.STATUS_ROW_RE.search(readme):
+        readme = audit.STATUS_ROW_RE.sub(f"| status | {status} |", readme, count=1)
+    readme = _after_h1(readme, f"> **ARCHIVED {day}**")
+    new = {"readme": readme}
+    for k in ("plan", "sbs"):
+        t = texts[k]
+        line = f"**Status:** {status}"
+        new[k] = STATUS_LINE_RE.sub(line, t, count=1) if STATUS_LINE_RE.search(t) else _after_h1(t, line)
+    steps = ", ".join(pre.get("plan_steps", {}).keys())
+    new["log"] = texts["log"].rstrip("\n") + (
+        f"\n\n## {dtg} — Project Archived\n- Steps closed: {steps}.\n- Rule 11: {rule11.strip()}\n"
+    )
+    for k, p in files.items():
+        p.write_text(_bump_dtg(new[k], dtg), encoding="utf-8")
+
+    post = audit.audit_one_project(root, cfg, slug)
+    if post["verdict"] != "ARCHIVED":
+        print(f"ARCHIVE_FAIL: {slug} verdict {post['verdict']} after writing:", file=sys.stderr)
+        for f in post["findings"]:
+            print(f"  - {f}", file=sys.stderr)
+        return 1
+    print(f"ARCHIVE_OK: {slug} archived {day}: README banner and lifecycle, plan and SBS status, log entry; audit verdict ARCHIVED.")
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Verify step closure for a 2mod1 project.")
     parser.add_argument("slug", help="Project slug.")
-    parser.add_argument("--step", required=True, help="Step identifier (e.g. S0).")
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--step", help="Step identifier (e.g. S0).")
+    mode.add_argument("--archive", action="store_true", help="Archive the project once every step is closed.")
+    parser.add_argument("--rule11", help="With --archive: where the durable facts landed (Rule 11).")
+    parser.add_argument("--now", help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
+    if args.archive and not (args.rule11 or "").strip():
+        parser.error("--archive needs --rule11 naming where the durable facts landed")
+    if args.rule11 and not args.archive:
+        parser.error("--rule11 is used only with --archive")
+    dtg = args.now or now_dtg()
+    if not re.fullmatch(r"\d{12}", dtg):
+        parser.error("--now takes YYYYMMDDTTTT")
 
     root, cfg, _ = load_config()
     slug = args.slug.lstrip("#")
     if cfg.get("stores", {}).get("project_store") == "custom":
         cmd = cfg.get("stores", {}).get("close_project_cmd", "").strip()
         if cmd:
-            return subprocess.run([cmd, slug, "--step", args.step], cwd=str(root)).returncode
+            tail = ["--archive", "--rule11", args.rule11] if args.archive else ["--step", args.step]
+            return subprocess.run([cmd, slug, *tail], cwd=str(root)).returncode
+
+    if args.archive:
+        return archive_project(root, cfg, slug, args.rule11, dtg)
 
     proj_dir = resolve_path(root, cfg, "projects_dir") / slug
     plan_p = proj_dir / f"{slug}_plan.md"

@@ -1,4 +1,4 @@
-<!-- DTG: 202611221813 -->
+<!-- DTG: 202612221418 -->
 # Chapter 4 — Walkthroughs (`UC1`–`UC7`)
 
 Each walkthrough corresponds to a verified core use case (`UC1`–`UC7`).
@@ -23,7 +23,7 @@ python3 scripts/open-project.py sample_onboarding
 ```bash
 python3 scripts/close-project.py sample_onboarding --step S0
 ```
-**EXPECT:** `CLOSE_OK`. On the final step, move durable facts out to `memory/` or `docs/` (Rule 11) before tagging `::archive`.
+**EXPECT:** `CLOSE_OK`. On the final step, move durable facts out to `memory/` or `docs/` (Rule 11), then run `python3 scripts/close-project.py sample_onboarding --archive --rule11 "<where they landed>"`: **EXPECT** `ARCHIVE_OK`, and `open-project.py` now reports `ARCHIVED`.
 
 ## UC3 — Memory Curation and Fail-Closed Personality Extraction
 Durable lessons go to `<memory_dir>` (`MEMORY.md ≤ 17,000 B`, `INDEX_*.md ≤ 24,000 B`, bullets `≤ 400 B` prefixed only with `🆕`, `🛑`, or `⚠️`), committed in `overlay/memory/` with the agent's prefix (`solon: ` or `scipio: `). Never delete "derivable" rules from shared memory.
