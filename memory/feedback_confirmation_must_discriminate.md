@@ -2,7 +2,7 @@
 name: feedback_confirmation_must_discriminate
 description: "Every verification check must be able to fail when the rival hypothesis is true."
 ---
-<!-- DTG: 202612181619 -->
+<!-- DTG: 202612221644 -->
 # A Confirmation Must Be Able to Come Out Negative
 
 Before running any check or writing an `EXPECT` block, finish the sentence:
@@ -18,6 +18,8 @@ If the answer is blank, the test discriminates nothing. Include a negative contr
 **A fail-closed gate is calibrated on a case that must PASS.** A gate that cannot even load (an import error) exits non-zero on every input, which looks exactly like "blocked". Run one input it must allow, and read the refusal reason, before taking any block as the rule firing.
 
 **The known-bad set needs degenerate inputs.** A checker tested only on the failures its author imagined passes the odd ones: punctuation-only fields, partial coverage, rows missing a field, mixed runs, empty input. Add those, and send a new gate to a second reviewer before trusting it.
+
+**A red run executes the unguarded act.** Proving a guard red against the old code really performs what the guard will refuse: a probe for "refuse opening an app" opened the app. Aim red probes at a target that does not exist (an invented app or path name), so the unguarded run fails harmlessly.
 
 **Reproduce the literal incident, not its paraphrase.** A ticket's one-line description of a failure is a summary; before fixing, replay the exact command or input from the log or transcript and confirm it fails.
 
