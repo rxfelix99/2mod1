@@ -1,8 +1,8 @@
-<!-- DTG: 202612281337 -->
+<!-- DTG: 202612281353 -->
 # Section 7 — Version Pins, Transcript Schemas, and Clean-VM Baseline
 
 ## 7.1 Pinned Tool Versions (`2mod1.toml` `[versions]`)
-- **Claude Code CLI (`claude`):** `2.1.352` (maintainer-tested before release; see 7.5) (`2.1.347` on the previous clean-VM fresh install; `2.1.345` for `v0.7.x`; `2.1.332` verified in `S3.1`; `2.1.304` baseline schema)
+- **Claude Code CLI (`claude`):** `2.1.352` (maintainer-tested; see 7.5; the clean VM for this release installed `2.1.358`, which was not put through the 7.5 checks) (`2.1.347` on the previous clean-VM fresh install; `2.1.345` for `v0.7.x`; `2.1.332` verified in `S3.1`; `2.1.304` baseline schema)
 - **Google Antigravity CLI (`agy`):** `1.6.4` (installed by this release's fresh-install test; the 7.5 checks were last run on `1.6.1`) (`1.6.2` for `v0.11.0`; `1.6.1` for `v0.10.x`; `1.6.0` for `v0.9.x`; `1.5.30` on the clean-VM fresh install; `1.5.29` for `v0.7.x`; `1.5.24` for `v0.3.0`; `1.5.17` verified in `S3.1`; `1.5.11` baseline schema)
 - **Git:** `2.54.0` (Xcode Command Line Tools (CLT))
 - **Python:** `3.9+` (verified on stock macOS `3.9.6` and Homebrew `3.15.1`)
@@ -21,6 +21,8 @@ Verified inside a clean Tart `2.42.0` `macos-golden-gate-vanilla:latest` virtual
 - **Always-on totals (`2mod`):** `12,186 B` (`claude`) / `12,405 B` (`agy`) vs. `55,000 B` ceiling.
 - **Sentinel probes:** `5/5` expected sentinels in `claude -p`; `6/6` in `agy --mode plan -p`.
 - **Workspace isolation (`/context`):** `6` workspace memory files (`5.3k` tokens) and `38` skills (`8` workspace + Claude Code built-ins, `6.1k` tokens), zero personal host files.
+
+**Current release (`v0.12.0`, 2026-12-28):** tested in a clean VM of `macOS 27.3` (Build `26C62`) with `claude 2.1.358` and `agy 1.6.4` installed. `setup-2mod1.py --mode 2mod` and `verify-install.py` exit `0` at `14,182 B` (`claude`) / `14,362 B` (`agy`), `git status --short` is empty, and all 244 core tests pass. The hook was fed payloads in both harnesses' formats; no signed-in `claude` or `agy` session ran, so the sentinel and `/context` figures above were not re-measured.
 
 ## 7.5 Who Tests a New Tool Version
 You never test a new `claude` or `agy` release for `2mod1`; the maintainers do, and ship the result in a `2mod1` update (`git pull --ff-only origin main`). The pins above name the versions we tested. If your installed version is newer than a pin, nothing is wrong: update `2mod1` when the next release lands.

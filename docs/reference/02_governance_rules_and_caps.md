@@ -1,4 +1,4 @@
-<!-- DTG: 202612281341 -->
+<!-- DTG: 202612281353 -->
 # Section 2 — Governance Rules, Writer Authority, and Byte Caps
 
 ## 2.1 Shared Law Structure
@@ -34,10 +34,10 @@ Dense governance text measures `≤ 3.18 B/token`. Keeping combined always-on fi
 ## 2.3 Writer Authority Matrix (`AGENTS.md` §I)
 | Store / Surface | `1mod` Writer | `2mod` Writer | Conditions |
 |---|---|---|---|
-| `AGENTS.md`, `.agents/rules/*` | Active exec | On-watch exec | Captain approval + H1 `YYYYMMDDTTTT` bump |
+| `AGENTS.md`, `.agents/rules/*`, `overlay/OVERLAY_LAW.md` | Active exec | On-watch exec | Captain approval + DTG bump (H1 `YYYYMMDDTTTT`, or the header comment in `OVERLAY_LAW.md`); off-watch file-tool writes refused as in the `memory_dir` row |
 | `overlay/personality/exec_{a,b}.md` | Own agent | Own agent (on or off watch) | `≤ 8,000 B`; fail-closed `P1`–`P7` opt-in only |
 | `memory_dir` (`overlay/memory/`) | Active exec | On-watch exec (or Captain seed grant) | Own Git repo; stage by name; `<agent>: ` commit prefix; an off-watch file-tool write is refused by `check-hard-stops.py` (`block_off_watch_writes`), a seed grant included: stage in `tmp/<job>/` for the on-watch exec to apply. Shell writes and commits are not hook-checked |
-| `projects_dir` (`overlay/projects/`) | Active exec | On-watch exec | `_README`/`_plan`/`_sbs`/`_log` triad; never renumber `SN` |
+| `projects_dir` (`overlay/projects/`) | Active exec | On-watch exec | `_README`/`_plan`/`_sbs`/`_log` triad; never renumber `SN`; the watch is not hook-checked here |
 
 ## 2.4 Header Date-Time Group (DTG) Invariant (`AGENTS.md` §VI-A)
 Run `date +%Y%m%d%H%M` before writing any stamp:

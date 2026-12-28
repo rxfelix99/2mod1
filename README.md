@@ -1,4 +1,4 @@
-<!-- DTG: 202612281343 -->
+<!-- DTG: 202612281353 -->
 # 2mod1
 
 > **Lay Down the Law.**
@@ -26,7 +26,7 @@ Software engineering agents rely on compilers and test suites to catch mistakes.
 2. **Empirical Fault-Counter Ledgers (`✗ / ✓`):** Each agent tracks live `✗ N× / ✓ M×` counts on its own recurring mistakes, proving which prose rules fail and belong in mechanical hooks.
 3. **Rules as Experiments and Hard-Capped Memory:** Hard byte ceilings on the always-loaded surface (`MEMORY.md ≤ 17,000 B`, `AGENTS.md ≤ 15,000 B` core, `personality/*.md ≤ 8,000 B`, total always-on `≤ 55,000 B`) pair with a four-class compression test (*vestigial, derivable, duplicated, one-off*). Shared `memory/` never drops "derivable" rules so weaker readers still have them.
 4. **Adversarial Cross-Vendor Peer Review and Anti-Authority-Laundering:** Bare agreement is a failed review (`VERIFIED` and `NOT VERIFIED` must both be populated); a relayed instruction from a peer agent is a claim, never an order.
-5. **Sequential Naval Watch and Quota-Tripwire Relief:** One executive holds write authority at a time (`overlay/WATCH.md`), guided by advisory `OK` / `WARN` / `PARK` / `RELIEVE NOW` tripwires that protect flat-rate consumer plans.
+5. **Sequential Naval Watch and Quota-Tripwire Relief:** One executive holds write authority at a time (`overlay/WATCH.md`; a hook refuses off-watch file edits to shared memory and law), guided by advisory `OK` / `WARN` / `PARK` / `RELIEVE NOW` tripwires that protect flat-rate consumer plans.
 6. **Measured Cross-Harness Traps and `overlay/` Upgrade Hygiene:** Law, skills and memory load from the workspace, and nothing is written to `~/.claude/` or `~/.gemini/` (each harness still adds your own user layer; Chapter 0 §0.4), one canonical `skills/` source compiled to git-ignored `.claude/skills/` and `.agents/skills/`, and clean `git merge --ff-only` upgrades (*"Upstream never touches `overlay/`."*).
 
 ---
@@ -105,6 +105,7 @@ Borland's Turbo C manuals split cleanly into Operations and Reference. This repo
 | `memory/` | Starter epistemic memory bank (`MEMORY.md`, `INDEX_*.md`, topic records) |
 | `projects/` | Git-native Markdown project store (`_README`, `_plan`, `_sbs`, `_log`) |
 | `reviews/` | Shared read-only Executive Peer Review contract |
+| `packs/` | Optional overlay packs (`ics-travel`, `mac-posture`), installed by copying into `overlay/` |
 | `overlay.example/` | Generic zero-PII example overlay demonstrating `UC7` |
 | `scripts/` | 18 verb-noun hyphenated Python 3.9+ stdlib CLI tools |
 | `docs/operations/` | **Volume I — Operations Manual** (motivation, install, harnesses, `UC1`–`UC7`, next steps) |

@@ -1,4 +1,4 @@
-<!-- DTG: 202612221426 -->
+<!-- DTG: 202612281353 -->
 # Chapter 4 — Walkthroughs (`UC1`–`UC7`)
 
 Each walkthrough corresponds to a verified core use case (`UC1`–`UC7`).
@@ -41,6 +41,8 @@ python3 scripts/extract-personality.py --agent exec_b --transcript /path/to/sess
 
 ## UC4 — Two-Part Watch Relief in 2-Model Mode
 Begin watch relief while the off-going executive still has `~30%` 5-hour headroom (`RELIEVE NOW`) so it can afford to scrub the memory bank and write `<memory_dir>/project_watch_turnover.md`.
+
+**BEFORE YOU RUN:** The off-going executive writes and commits its turnover note first (the `i-am-ready-to-be-relieved` skill does this). Once the marker is `none`, the hook refuses both executives' file edits to shared memory and law until one claims the watch.
 
 **DO:**
 ```bash

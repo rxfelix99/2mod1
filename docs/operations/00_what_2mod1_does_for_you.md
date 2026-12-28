@@ -1,4 +1,4 @@
-<!-- DTG: 202612221452 -->
+<!-- DTG: 202612281353 -->
 # Chapter 0 — What Will This Do for Me?
 
 > **Lay Down the Law.**
@@ -26,7 +26,7 @@ Software engineers rely on compilers, type checkers, and unit tests to catch mis
 | **3. Prose rules that fail repeatedly** — telling a model *"do not do X"* ten times fails on turn twelve. | **Empirical Fault Ledgers (`✗ / ✓`).** Each executive tracks live `✗ N× / ✓ M×` counts on its recurring errors in `overlay/personality/exec_{a,b}.md`. Once a fault hits `✗ 3×`, the prose rule graduates to a mechanical pre-tool hook. | `overlay/personality/*.md` · `check-hard-stops.py` · `run-hook.py` |
 | **4. Append-only memory rot** — automated scripts dump session transcripts into `MEMORY.md` until instruction following degrades. | **Rules as Experiments and Non-Derivable Shared Memory.** `MEMORY.md` (`≤ 17,000 B`) and `INDEX_*.md` (`≤ 24,000 B`) stay curated via `remember-session`. Law rules leave only under a four-class test (*vestigial, derivable, duplicated, one-off*), and return if the fault recurs. Shared memory never deletes "derivable" rules so weaker readers stay protected. | `AGENTS.md` §I · `check-memory-banks.py` · `curate-rules` skill |
 | **5. Sycophantic agreement and authority laundering** — an agent applauds a flawed plan, or relays *"the user told you to edit X"* to bypass another agent's guardrails. | **Anti-Sycophancy Override and Peer Review.** In `2mod` mode, `peer-review.py` runs the off-watch model headlessly read-only and rejects bare agreement (`VERIFIED` and `NOT VERIFIED` must both be non-empty). Any relayed order from a peer agent is treated as a claim, never an order. | `roleplay_law.md` §XIII · `delegation_law.md` §XIV · `peer-review.py` |
-| **6. Concurrent overwrites and quota exhaustion** — two agents edit the same memory file at once, or a session hits 0% quota before writing a handoff. | **Single-Writer Naval Watch and Quota Tripwires.** One executive holds the pen at a time (`overlay/WATCH.md`), rotating via two-part Watch Relief while `check-quota.py` warns at `≤ 40%` and `≤ 30%` 5-hour headroom without pay-as-you-go API billing. | `watch.py` · `check-quota.py` · `i-am-ready-to-be-relieved` / `i-relieve-you` |
+| **6. Concurrent overwrites and quota exhaustion** — two agents edit the same memory file at once, or a session hits 0% quota before writing a handoff. | **Single-Writer Naval Watch and Quota Tripwires.** One executive holds the pen at a time (`overlay/WATCH.md`): a hook refuses the other one's file edits to shared memory and law. The watch rotates via two-part Watch Relief, while `check-quota.py` warns at `≤ 40%` and `≤ 30%` 5-hour headroom without pay-as-you-go API billing. | `watch.py` · `check-hard-stops.py` · `check-quota.py` · `i-am-ready-to-be-relieved` / `i-relieve-you` |
 
 ---
 

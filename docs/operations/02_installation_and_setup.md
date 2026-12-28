@@ -1,4 +1,4 @@
-<!-- DTG: 202612281343 -->
+<!-- DTG: 202612281353 -->
 # Chapter 2 — Installation and Setup
 
 ## 2.1 Prerequisites on a Standard Mac
@@ -49,6 +49,8 @@ python3 scripts/verify-install.py
 **EXPECT:** Exit code `0`, `VERIFY_OK`, combined always-on bytes `≤ 55000`, expanded `GEMINI.md` + includes `≤ 24000`, and `fts5=True` on the first line; a `headroom:` line with the bytes left in each budget (negative means over the cap); and `skill_parity: OK`.
 
 ## 2.5 Clean-VM Verification Baseline (`S3.1`)
+*These are the first baseline's measurements; Section 7.4 of the Reference Manual adds the current release's.*
+
 `2mod1` was verified end-to-end inside a fresh Tart `2.42.0` `macOS 27.2` (`26B123`) virtual machine configured with stock Gatekeeper (`spctl --global-enable`), standard passworded `sudo`, no Homebrew, and no pre-existing `~/.claude/` or `~/.gemini/` directories:
 - Stock Xcode CLT provided `git 2.54.0` and `/usr/bin/python3` (`3.9.6`, SQLite `3.54.0` FTS5).
 - Under `claude 2.1.330` (Claude Pro) and `agy 1.5.14` (Google AI Pro), `setup-2mod1.py --mode 2mod` yielded `12,186 B` always-on bytes for Claude and `12,405 B` for Antigravity, with empty `git status --short`.

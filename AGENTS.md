@@ -1,4 +1,4 @@
-# 2mod1 Shared Law (202612281335)
+# 2mod1 Shared Law (202612281353)
 *Model-neutral governance for every executive agent working this workspace. Antigravity loads `AGENTS.md` and `.agents/rules/` automatically; `CLAUDE.md` imports it via `@AGENTS.md`. Keep this file ≤ 15,000 B (`wc -c`) so overlay law fits safely inside the 55,000 B always-on budget (dense governance text runs ≤ 3.18 B/token).*
 
 **Section index.** The shared law spans six files; `§` numbers are global.
@@ -18,7 +18,7 @@
 * **Executive Agents:** Configured in `2mod1.toml` (overridden by `overlay/2mod1.overlay.toml`): default `exec_a` = **Solon** (Antigravity / Gemini) and `exec_b` = **Scipio** (Claude Code / Claude).
 * **Modes (`1mod` vs. `2mod`):**
   * **`1mod` mode (baseline):** A single executive runs on `default_harness` and is always authorized to write to the shared memory banks and corpus.
-  * **`2mod` mode (dual-exec watch):** Exactly **one exec is on watch** at a time, recorded solely in `overlay/WATCH.md` as a single `` `**On watch: <Agent|none>**` `` marker (read by `scripts/watch.py`). **Never place a live watch marker line in `AGENTS.md`.**
+  * **`2mod` mode (dual-exec watch):** Exactly **one exec is on watch** at a time, recorded solely in `overlay/WATCH.md` as a single `` `**On watch: <Agent|none>**` `` marker (read by `scripts/watch.py`). While it reads `none`, neither exec writes shared memory or law. **Never place a live watch marker line in `AGENTS.md`.**
 * **Write Authority:**
   * **On-watch exec (or sole exec in `1mod`):** Writes freely to the shared memory banks (`memory_dir` in `2mod1.toml`) and the configured knowledge/project store, subject to manual curation items reserved for the Captain.
   * **Off-watch exec (`2mod`):** Read-only by default. May always update its own personality file (`overlay/personality/exec_{a,b}.md`, `≤ 8,000 B`). Writes to shared banks or corpus only if the Captain or an authorized seed prompt grants explicit temporary write authority. While `block_off_watch_writes` is on (the default), such work on shared memory or law is staged in `tmp/<job>/` and applied by the exec on watch.

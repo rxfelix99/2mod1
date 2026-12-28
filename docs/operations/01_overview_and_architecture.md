@@ -1,4 +1,4 @@
-<!-- DTG: 202612171518 -->
+<!-- DTG: 202612281353 -->
 # Chapter 1 — Overview and Architecture
 
 > **Lay Down the Law.**
@@ -21,7 +21,7 @@
 |---|---|---|---|
 | **1. Agentic Data** | `~/.claude/`, `~/.gemini/` (external to repo) | Harness itself | Harness UI and session logs. Kept outside the repo; `2mod1` writes nothing there and sweeps nothing there. |
 | **2. Personality Data** | `overlay/personality/exec_{a,b}.md` (`≤ 8,000 B`) | Each exec writes **only its own file** (on or off watch) | Self-calibrating behavioral portrait, working strengths, and live `✗ N× / ✓ M×` fault ledger. |
-| **3. Shared Memory Banks** | `memory/` (seeded to `overlay/memory/`, own Git repo) | Active/on-watch exec only (`1mod` sole writer; `2mod` watch-gated) | Durable operational rules, system quirks, and project lessons shared identically across both harnesses via `MEMORY.md` (`≤ 17,000 B`) and `INDEX_*.md` (`≤ 24,000 B`). |
+| **3. Shared Memory Banks** | `memory/` (seeded to `overlay/memory/`, own Git repo) | Active/on-watch exec only (`1mod` sole writer; `2mod` watch-gated: file edits are refused off watch) | Durable operational rules, system quirks, and project lessons shared identically across both harnesses via `MEMORY.md` (`≤ 17,000 B`) and `INDEX_*.md` (`≤ 24,000 B`). |
 
 ## 1.4 Five Upgrade-Safe Overlay Seams
 Both `claude` (`@path`) and `agy` (`@[label](path)`) silently skip missing include targets without breaking the rest of the bootstrap. `2mod1` uses that measured behavior to isolate user state:
@@ -32,6 +32,6 @@ Both `claude` (`@path`) and `agy` (`@[label](path)`) silently skip missing inclu
 5. **Store and Hook Indirection:** `[stores]` (`project_store = "custom"`) and `[hooks]` (`session_start`, `user_prompt_submit`, `pre_invocation`, `pre_tool_use`) attach external backends or scripts via `scripts/run-hook.py` without forking the skeleton.
 
 ## 1.5 Repository and Overlay Layout
-- **Skeleton Core (tracked):** `2mod1.toml`, `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `.agents/rules/`, `skills/`, `personality/`, `memory/`, `projects/`, `reviews/`, `overlay.example/`, `scripts/`, `docs/`, `tests/`.
+- **Skeleton Core (tracked):** `2mod1.toml`, `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `.agents/rules/`, `skills/`, `personality/`, `memory/`, `projects/`, `reviews/`, `packs/`, `overlay.example/`, `scripts/`, `docs/`, `tests/`.
 - **Instance Overlay (git-ignored):** `overlay/2mod1.overlay.toml`, `overlay/WATCH.md`, `overlay/OVERLAY_LAW.md`, `overlay/personality/exec_{a,b}.md`, `overlay/memory/`, `overlay/projects/`, `overlay/reviews/`, `overlay/skills/`.
-- **Generated Outputs (git-ignored):** `.claude/skills/`, `.agents/skills/`, `.2mod1/index.sqlite3`, `.2mod1/quota_state.json`.
+- **Generated Outputs (git-ignored):** `.claude/skills/`, `.agents/skills/`, `.2mod1/index.sqlite3`, `.2mod1/quota_state.json`, `.2mod1/update_check.json`.

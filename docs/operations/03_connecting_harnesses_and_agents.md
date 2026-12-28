@@ -1,4 +1,4 @@
-<!-- DTG: 202612221452 -->
+<!-- DTG: 202612281405 -->
 # Chapter 3 — Connecting Harnesses and Agents
 
 ## 3.1 Division of Labor Between Two Executives
@@ -21,7 +21,9 @@ Even in `1mod` mode, you get epistemic verification, fault ledgers (`✗ / ✓`)
 python3 scripts/setup-2mod1.py --mode 2mod
 python3 scripts/watch.py --status
 ```
-This enables **Sequential Naval Watch** (`overlay/WATCH.md` holds the single `**On watch: <Agent>**` marker) and **Read-Only Cross-Vendor Peer Review** (`scripts/peer-review.py`). One captain, two executive officers, and one watch at a time: only the on-watch executive writes to shared memory or projects while the off-watch executive recharges its 5-hour and weekly quota pools and serves as a read-only reviewer.
+This enables **Sequential Naval Watch** (`overlay/WATCH.md` holds the single `**On watch: <Agent>**` marker) and **Read-Only Cross-Vendor Peer Review** (`scripts/peer-review.py`). One captain, two executive officers, and one watch at a time: only the on-watch executive writes to shared memory or projects while the off-watch executive recharges its 5-hour and weekly quota pools and serves as a read-only reviewer. A first `2mod` setup puts `Scipio` on watch; to start with `Solon`, run `python3 scripts/watch.py --set exec_a`.
+
+The `PreToolUse` hook backs the rule for shared memory and law: a file edit there by an executive that is not on watch is refused (`OFF_WATCH_WRITE_DENIED`), and by both while the marker is `none`. It does not check projects or shell commands, so there the rule rests on the agents. It is on by default from `v0.12.0`, so an existing `2mod` workspace gets it with the upgrade. To turn it off, set `block_off_watch_writes = false` under `[hard_stops]` in `overlay/2mod1.overlay.toml`.
 
 ## 3.4 Verification of Workspace-Only Loading
 `2mod1` writes nothing to `~/.claude/` or `~/.gemini/`, and turns off Claude Code's auto memory for the workspace. Each harness still loads your user layer (global instruction file, personal skills, account connectors, user-scope MCP servers; Chapter 0 §0.4). Verify the workspace files load:
@@ -62,6 +64,6 @@ You can run `claude` and `agy` from the command line exactly as you would in VS 
 
 *`agy` flags measured from `agy --help`, version `1.5.29`.*
 
-**Concurrency and the watch:** tabs do not change the writer rule. In `2mod` mode, only the on-watch executive writes to shared memory and projects. Run the off-watch executive's tabs for reading and review only. Two writing tabs of the same executive can edit the same file, as they can in VS Code. Keep one writing session per project at a time.
+**Concurrency and the watch:** tabs do not change the writer rule. In `2mod` mode, only the on-watch executive writes to shared memory and projects. Run the off-watch executive's tabs for reading and review only; its file edits to shared memory and law are refused (3.3). Two writing tabs of the same executive can edit the same file, as they can in VS Code. Keep one writing session per project at a time.
 
 **Working on a remote Mac or VM over SSH:** open one local Terminal tab per session, each running its own `ssh` login. If the link drops, the live turn is lost but the conversation is not: reconnect and resume with the commands above. macOS includes `screen` but not `tmux` (measured on macOS `27.2`). A multiplexer only helps with long unattended runs that must outlive the connection. That is an optional addition outside `2mod1`, not a requirement.
