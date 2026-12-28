@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
-# DTG: 202612181623 | STATUS: CURRENT
+# DTG: 202612281340 | STATUS: CURRENT
 from __future__ import annotations
 
 import argparse
 import importlib.util
 import json
+import os
 import re
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from lib.config import load_config, resolve_path  # noqa: E402
+from lib.config import load_config, resolve_overlay_root, resolve_path  # noqa: E402
 from lib.hook_gates import index_read_gate, observe_index_read, strip_data_heredocs, unbounded_search_trap  # noqa: E402
 from lib.zsh_traps import BACKTICK_HEREDOC, BACKTICK_PYTHON_C, backtick_trap, pipestatus_trap, varcmd_trap  # noqa: E402
 
@@ -151,10 +152,75 @@ def normalize_payload(payload: dict) -> tuple[str, dict, str, str]:
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
+OFF_WATCH_REASON = (
+    "OFF_WATCH_WRITE_DENIED: {what} is written only by the exec on watch, and {state} (AGENTS.md section I). "
+    "Stage the change under tmp/<job>/ for the exec on watch, or ask the user to move the watch. "
+    "Your own personality file stays writable."
+)
 
 
 def _index_file(cfg: dict) -> Path:
     return resolve_path(REPO_ROOT, cfg, "memory_dir") / "INDEX_method.md"
+
+
+def _shared_store(target: str, cfg: dict, cwd: str | None) -> str | None:
+    """Name the shared store a path lies in, or None.
+
+    A path counts by its own name, by its real folder plus its name (a linked rule file), and by its real target.
+    Names compare without case, because the default macOS file system ignores it.
+    """
+    path = Path(target).expanduser()
+    if not path.is_absolute():
+        path = Path(cwd or REPO_ROOT) / path
+    forms = [Path(str(p).casefold()) for p in
+             (os.path.normpath(path), path.parent.resolve() / path.name, path.resolve())]
+
+    def fold(p: Path) -> Path:
+        return Path(str(p.resolve()).casefold())
+
+    memory, rules = fold(resolve_path(REPO_ROOT, cfg, "memory_dir")), fold(REPO_ROOT / ".agents" / "rules")
+    laws = {fold(REPO_ROOT) / "agents.md", fold(resolve_overlay_root(REPO_ROOT, cfg)) / "overlay_law.md"}
+    if any(memory in p.parents for p in forms):
+        return "the shared memory bank"
+    if any(p in laws or (p.suffix == ".md" and rules in p.parents) for p in forms):
+        return "shared law"
+    return None
+
+
+def off_watch_write_check(tool_name: str, tool_input: dict, cfg: dict, cwd: str | None,
+                          agy: bool) -> tuple[str | None, str | None]:
+    """2mod mode: (refusal, advisory) for a file-tool write to shared memory or law by an exec not on watch.
+
+    Nobody writes while the marker is `none`, between the two relief steps. When the writer or the marker cannot be
+    told, the call passes and the advisory tells the model. Shell commands are not covered.
+    """
+    target = _extract_target_path(tool_input)
+    if tool_name not in WRITE_TOOLS or not target or cfg.get("workspace", {}).get("mode", "1mod") != "2mod":
+        return None, None
+    try:
+        what = _shared_store(target, cfg, cwd)
+        if not what:
+            return None, None
+        from watch import resolve_agent_alias, scan_watch_markers
+
+        agents = cfg.get("agents", {})
+        owner = {agents.get("exec_a_harness", "agy"): "exec_a", agents.get("exec_b_harness", "claude"): "exec_b"}
+        if set(owner) != {"agy", "claude"}:
+            raise ValueError("the two execs are not mapped to one claude and one agy harness")
+        hits = scan_watch_markers(REPO_ROOT, resolve_path(REPO_ROOT, cfg, "watch_marker_file"))
+        if len(hits) != 1:
+            raise ValueError(f"{len(hits)} watch markers found")
+        watch = resolve_agent_alias(hits[0][1], cfg)
+        me = resolve_agent_alias(owner["agy" if agy else "claude"], cfg)
+        if watch is None:
+            raise ValueError(f"unknown watch marker {hits[0][1]!r}")
+    except Exception as exc:  # a crash here would skip the checks that follow, so pass and say so
+        return None, (f"OFF_WATCH_NOT_CHECKED: {type(exc).__name__}: {exc}. Run python3 scripts/watch.py --status and "
+                      "write shared memory or law only if you hold the watch.")
+    if watch == me:
+        return None, None
+    state = "nobody is on watch" if watch == "none" else f"the marker names {watch}, not {me}"
+    return OFF_WATCH_REASON.format(what=what, state=state), None
 
 
 def check_payload(payload: dict, cfg: dict) -> tuple[bool, str, str | None]:
@@ -196,6 +262,13 @@ def check_payload(payload: dict, cfg: dict) -> tuple[bool, str, str | None]:
         if _path_matches(target_path, hs.get("protected_paths", [])):
             return False, f"PROTECTED_PATH_DENIED: {target_path}", None
 
+    watch_note = None
+    if hs.get("block_off_watch_writes", True):
+        watch_err, watch_note = off_watch_write_check(
+            tool_name, tool_input, cfg, str(payload.get("cwd") or "") or None, is_agy_payload(payload))
+        if watch_err:
+            return False, watch_err, None
+
     if tool_name in READ_TOOLS:
         target_path = _extract_target_path(tool_input)
         if _path_matches(target_path, hs.get("protected_read_paths", [])):
@@ -229,9 +302,9 @@ def check_payload(payload: dict, cfg: dict) -> tuple[bool, str, str | None]:
     if _DTG_MOD is not None:
         advisory = _DTG_MOD.check_header_dtg_warn(tool_name, tool_input)
         if advisory:
-            return True, "HARD_STOPS_OK", advisory
+            return True, "HARD_STOPS_OK", f"{watch_note} {advisory}" if watch_note else advisory
 
-    return True, "HARD_STOPS_OK", None
+    return True, "HARD_STOPS_OK", watch_note
 
 
 def main(argv: list[str] | None = None) -> int:

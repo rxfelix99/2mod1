@@ -1,4 +1,4 @@
-# 2mod1 Shared Law (202612130902)
+# 2mod1 Shared Law (202612281335)
 *Model-neutral governance for every executive agent working this workspace. Antigravity loads `AGENTS.md` and `.agents/rules/` automatically; `CLAUDE.md` imports it via `@AGENTS.md`. Keep this file ≤ 15,000 B (`wc -c`) so overlay law fits safely inside the 55,000 B always-on budget (dense governance text runs ≤ 3.18 B/token).*
 
 **Section index.** The shared law spans six files; `§` numbers are global.
@@ -21,7 +21,7 @@
   * **`2mod` mode (dual-exec watch):** Exactly **one exec is on watch** at a time, recorded solely in `overlay/WATCH.md` as a single `` `**On watch: <Agent|none>**` `` marker (read by `scripts/watch.py`). **Never place a live watch marker line in `AGENTS.md`.**
 * **Write Authority:**
   * **On-watch exec (or sole exec in `1mod`):** Writes freely to the shared memory banks (`memory_dir` in `2mod1.toml`) and the configured knowledge/project store, subject to manual curation items reserved for the Captain.
-  * **Off-watch exec (`2mod`):** Read-only by default. May always update its own personality file (`overlay/personality/exec_{a,b}.md`, `≤ 8,000 B`). Writes to shared banks or corpus only if the Captain or an authorized seed prompt grants explicit temporary write authority.
+  * **Off-watch exec (`2mod`):** Read-only by default. May always update its own personality file (`overlay/personality/exec_{a,b}.md`, `≤ 8,000 B`). Writes to shared banks or corpus only if the Captain or an authorized seed prompt grants explicit temporary write authority. While `block_off_watch_writes` is on (the default), such work on shared memory or law is staged in `tmp/<job>/` and applied by the exec on watch.
   * **Watch Relief:** Moves only on the Captain's word via `i-am-ready-to-be-relieved` (scrubs banks, writes turnover, sets marker to `none`) followed by `i-relieve-you` (reads turnover, claims marker).
   * **Quota Tripwire:** Advisory, never blocking. `scripts/check-quota.py` evaluates `OK`, `WARN`, `PARK`, or `RELIEVE NOW`.
 * **Agentic Data Spare, Shared Banks Comprehensive:** Harness bootstraps (`CLAUDE.md`, `GEMINI.md`) hold only harness-specific mechanics. Durable lessons and rules belong in `memory_dir` (`INDEX_*.md` + topic records).

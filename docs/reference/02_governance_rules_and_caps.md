@@ -1,4 +1,4 @@
-<!-- DTG: 202612041358 -->
+<!-- DTG: 202612281341 -->
 # Section 2 — Governance Rules, Writer Authority, and Byte Caps
 
 ## 2.1 Shared Law Structure
@@ -36,7 +36,7 @@ Dense governance text measures `≤ 3.18 B/token`. Keeping combined always-on fi
 |---|---|---|---|
 | `AGENTS.md`, `.agents/rules/*` | Active exec | On-watch exec | Captain approval + H1 `YYYYMMDDTTTT` bump |
 | `overlay/personality/exec_{a,b}.md` | Own agent | Own agent (on or off watch) | `≤ 8,000 B`; fail-closed `P1`–`P7` opt-in only |
-| `memory_dir` (`overlay/memory/`) | Active exec | On-watch exec (or Captain seed grant) | Own Git repo; stage by name; `<agent>: ` commit prefix; off-watch hook-blocked commits use stage-and-verify in `tmp/` |
+| `memory_dir` (`overlay/memory/`) | Active exec | On-watch exec (or Captain seed grant) | Own Git repo; stage by name; `<agent>: ` commit prefix; an off-watch file-tool write is refused by `check-hard-stops.py` (`block_off_watch_writes`), a seed grant included: stage in `tmp/<job>/` for the on-watch exec to apply. Shell writes and commits are not hook-checked |
 | `projects_dir` (`overlay/projects/`) | Active exec | On-watch exec | `_README`/`_plan`/`_sbs`/`_log` triad; never renumber `SN` |
 
 ## 2.4 Header Date-Time Group (DTG) Invariant (`AGENTS.md` §VI-A)

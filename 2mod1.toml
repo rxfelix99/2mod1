@@ -75,6 +75,7 @@ banned_bash_regex = [
 banned_mcp_args = []               # Format: "tool_substring:forbidden_arg_key"
 block_ssh_osascript = true         # Deny osascript sent over ssh (remote consent prompt hangs, fails -1712)
 trace_header_dtg = true            # Deny a net-new header DTG that matches no clock reading this session
+block_off_watch_writes = true      # 2mod: deny Edit/Write to memory_dir and shared law by the exec not on watch
 block_unbounded_search = true      # Deny recursive grep/rg/find over /, /Volumes, /Users, /home or ~ without a bound
 block_zsh_traps = true             # Deny a PIPESTATUS expansion and a multi-word $VAR run as a command (zsh fails both silently)
 unbounded_search_roots = []        # Extra roots to guard the same way (e.g. a large data directory)
