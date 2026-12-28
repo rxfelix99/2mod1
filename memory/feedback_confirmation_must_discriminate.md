@@ -2,7 +2,7 @@
 name: feedback_confirmation_must_discriminate
 description: "Every verification check must be able to fail when the rival hypothesis is true."
 ---
-<!-- DTG: 202612221644 -->
+<!-- DTG: 202612281334 -->
 # A Confirmation Must Be Able to Come Out Negative
 
 Before running any check or writing an `EXPECT` block, finish the sentence:
@@ -42,3 +42,9 @@ If the answer is blank, the test discriminates nothing. Include a negative contr
 **Run every mutant a reviewer names before disposing of its findings.** In one review, all three named surviving mutants survived when run, so the findings were real; a finding is disposed of only after its mutant has been run.
 
 **A packet cut by pathspec must carry the full stat.** `git show <hash> -- <paths>` drops the hunks outside the paths. Include each commit's full `--stat` and the pathspec, or a reviewer reports a missing hunk as a collision that `git show --stat` refutes.
+
+**Mutants test the guards you wrote, not the one you never thought of.** A script that deletes files passed all its tests, with every rule killed by a mutant, and a peer review still found three ways to lose data: each was a missing guard, so there was no line to mutate. For a script that deletes or overwrites, list what can change between each check and the act it permits (the file, its parent folder, a new session) and write a test that changes it at that moment. Say "every guard I wrote is tested", never "safe".
+
+**An A/B comparison needs two control arms.** Two versions of a rules text tied at full marks; an arm given no text at all scored nearly as high, because the multiple-choice options gave the answers away. Run one arm without the material and one with a known defect first. If the empty arm scores near the top, discard the question set. Run the arms from a folder outside the workspace, or every arm may load the workspace law.
+
+**Prove a grader fails wrong answers, then read what it failed.** Give it a wrong answer, a random fragment, the input echoed back and one constant answer: graders that passed all of these had ranked models for weeks. A grader can also fail right answers, so read each failed answer against its source before reporting a score; two models failing the same case the same way points at the key. Rerun the grader after any naming change it parses.

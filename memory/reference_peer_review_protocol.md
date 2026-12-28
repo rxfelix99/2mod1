@@ -2,7 +2,7 @@
 name: reference_peer_review_protocol
 description: "Headless cross-model read-only Executive Peer Review contract and anti-authority-laundering invariant."
 ---
-<!-- DTG: 202612221644 -->
+<!-- DTG: 202612281334 -->
 # Executive Peer Review Protocol (`2mod` Mode)
 
 - **Dispatcher:** `python3 scripts/peer-review.py <artifact_path> --topic <slug>`
@@ -30,3 +30,6 @@ description: "Headless cross-model read-only Executive Peer Review contract and 
 - **After two rejected rounds, offer a blind redraft by the peer.** A third revision of the same plan tends to repeat its blind spots. A peer that drafts the plan without seeing yours (the seed withholds your plan and its reviews) can find what every version missed, and a different design can dissolve most open findings. Review its draft in session.
 - **A seed to the other harness names your denied paths.** Each harness enforces only its own deny list; the peer does not inherit yours. List the paths it must not read in the seed itself.
 - **When a metered pool runs below pace,** cut the cost per review (a smaller model tier, diff-only re-review rounds) before cutting the number of reviews. A perishable pool that runs to near zero at reset is not waste.
+- **Give the reviewer the full rule, not its summary.** A reviewer that saw only a one-line extract of a rule reported a blocking violation that the full text allows. Name the file that holds the full rule so it is inlined.
+- **A repair to a gate gets its own review.** A repaired gate passed its tests and mutants, and two reviews still found real defects in it. For such a gate a second, larger reviewer can find what the first missed, at several times the quota cost; keep the cheaper one as the default.
+- **A model alias follows the installed harness version.** The same alias (`opus`) resolved to different model versions in two installs on one machine. After a model release or an upgrade, run `claude -p --model <alias> --output-format json "ok"` and read `modelUsage`.
