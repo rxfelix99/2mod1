@@ -1,4 +1,4 @@
-<!-- DTG: 202612111629 -->
+<!-- DTG: 202612281205 -->
 # Section 1 — Glossary
 
 - **Always-On Budget:** Combined byte ceiling (`55,000 B`) for files loaded automatically on every turn (`AGENTS.md`, bootstrap, `roleplay_law.md`, `overlay/OVERLAY_LAW.md`, `overlay/personality/exec_{a,b}.md`, `overlay/WATCH.md`), matching Antigravity's ~20,000-token ceiling at `≤ 3.18 B/token`.
@@ -26,7 +26,7 @@
 - **Quota Tripwire:** Advisory state machine (`OK`, `WARN`, `PARK`, `RELIEVE NOW`) in `scripts/check-quota.py`. Never blocks user commands or transfers the watch automatically.
 - **Rule 11:** Requirement (`projects_law.md` §IV-A) that facts outliving a project move into `memory_dir` or permanent docs before tagging the project `::archive`.
 - **Sentinel Token:** Tail token (`SENTINEL-<NAME>-<hex>`) proving a governance file actually loaded into context.
-- **Session:** One harness window, with one context, one model and one effort. A session ends with `close-project` (a step's evidence logged) or `remember-session` (its lessons curated into `memory_dir`); see Step Chaining.
+- **Session:** One harness window with one context. It usually keeps one model and one effort, but either may change at a step boundary, between chained steps. A session ends with `close-project` (a step's evidence logged) or `remember-session` (its lessons curated into `memory_dir`); see Step Chaining.
 - **Single-Writer Invariant:** Only the on-watch executive writes shared memory banks and corpus (`2mod` mode).
 - **Step Chaining:** Executing up to 5 contiguous step-by-step (SBS) steps in one session before closing with `close-project.py`.
 - **Task:** The smallest unit of work: a bounded packet handed to a worker without write authority (a subagent or the off-watch exec) and graded by a check, not by the worker's confidence. The on-watch exec stays the orchestrator and sole writer (`§XIV`). `2mod1` ships no task queue.
