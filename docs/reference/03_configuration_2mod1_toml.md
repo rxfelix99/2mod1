@@ -36,5 +36,5 @@
 | `caps.record_shape_big_bytes` / `record_current_max_bytes` | int | `20000` / `3000` | `check-memory-banks.py` (record-shape warning) |
 | `updates.check` / `interval_days` / `remote` | bool / int / string | `true` / `7` / `"origin"` | `check-update.py` (session-start release-tag check; `check = false` makes no network call) |
 | `versions.claude_code` | string | `"2.1.352"` | Docs and schema pins |
-| `versions.antigravity_cli` | string | `"1.6.2"` | Docs and schema pins |
+| `versions.antigravity_cli` | string | `"1.6.4"` | Docs and schema pins |
 | `versions.python_min` / `sqlite_min` | string | `"3.9"` / `"3.35"` | Prerequisites |
