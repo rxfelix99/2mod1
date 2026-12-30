@@ -1,9 +1,9 @@
-<!-- DTG: 202612291643 -->
+<!-- DTG: 202612291651 -->
 # Section 7 — Version Pins, Transcript Schemas, and Clean-VM Baseline
 
 ## 7.1 Pinned Tool Versions (`2mod1.toml` `[versions]`)
 - **Claude Code CLI (`claude`):** `2.1.352` (maintainer-tested; see 7.5; the clean VM for this release installed `2.1.358`, which was not put through the 7.5 checks) (`2.1.347` on the previous clean-VM fresh install; `2.1.345` for `v0.7.x`; `2.1.332` verified in `S3.1`; `2.1.304` baseline schema)
-- **Google Antigravity CLI (`agy`):** `1.6.4` (installed by this release's fresh-install test; the 7.5 checks were last run on `1.6.1`) (`1.6.2` for `v0.11.0`; `1.6.1` for `v0.10.x`; `1.6.0` for `v0.9.x`; `1.5.30` on the clean-VM fresh install; `1.5.29` for `v0.7.x`; `1.5.24` for `v0.3.0`; `1.5.17` verified in `S3.1`; `1.5.11` baseline schema)
+- **Google Antigravity CLI (`agy`):** `1.6.4` (installed by the `v0.12.0` fresh-install test; the clean VM for `v0.12.1` installed `1.6.5`; the 7.5 checks were last run on `1.6.1`) (`1.6.2` for `v0.11.0`; `1.6.1` for `v0.10.x`; `1.6.0` for `v0.9.x`; `1.5.30` on the clean-VM fresh install; `1.5.29` for `v0.7.x`; `1.5.24` for `v0.3.0`; `1.5.17` verified in `S3.1`; `1.5.11` baseline schema)
 - **Git:** `2.54.0` (Xcode Command Line Tools (CLT))
 - **Python:** `3.9+` (verified on stock macOS `3.9.6` and Homebrew `3.15.1`)
 - **SQLite:** `3.35+` with Full-Text Search 5 (`fts5`) enabled (`3.54.0` verified)
@@ -22,7 +22,7 @@ Verified inside a clean Tart `2.42.0` `macos-golden-gate-vanilla:latest` virtual
 - **Sentinel probes:** `5/5` expected sentinels in `claude -p`; `6/6` in `agy --mode plan -p`.
 - **Workspace isolation (`/context`):** `6` workspace memory files (`5.3k` tokens) and `38` skills (`8` workspace + Claude Code built-ins, `6.1k` tokens), zero personal host files.
 
-**Current release (`v0.12.1`, 2026-12-29):** tested in a clean VM of `macOS 27.3` (Build `26C62`) with `claude 2.1.358` and `agy 1.6.5` installed. `setup-2mod1.py --mode 2mod` and `verify-install.py` exit `0` at `14,182 B` (`claude`) / `14,362 B` (`agy`), `git status --short` is empty, and all 244 core tests and 166 pack tests pass (2 core tests skipped). The `ics-travel` pack, installed by its README, printed a hostile time-zone name only behind the `| ` bar. No signed-in `claude` or `agy` session ran, so the sentinel and `/context` figures above were not re-measured.
+**Current release (`v0.12.1`, 2026-12-29):** tested in a clean VM of `macOS 27.3` (Build `26C62`) with `claude 2.1.358` and `agy 1.6.5` installed. `setup-2mod1.py --mode 2mod` and `verify-install.py` exit `0` at `14,182 B` (`claude`) / `14,362 B` (`agy`), `git status --short` is empty, and no test fails: of 244 core tests, 242 pass and 2 are skipped (they need Python 3.11), and all 169 pack tests pass. The `ics-travel` pack, installed by its README, printed a hostile time-zone name only behind the `| ` bar. No signed-in `claude` or `agy` session ran, so the sentinel and `/context` figures above were not re-measured.
 
 ## 7.5 Who Tests a New Tool Version
 You never test a new `claude` or `agy` release for `2mod1`; the maintainers do, and ship the result in a `2mod1` update (`git pull --ff-only origin main`). The pins above name the versions we tested. If your installed version is newer than a pin, nothing is wrong: update `2mod1` when the next release lands.
