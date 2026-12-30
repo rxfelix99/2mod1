@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-# DTG: 202612291642 | STATUS: CURRENT
+# DTG: 202612291643 | STATUS: CURRENT
 """Tests for the ics-travel overlay pack (synthetic fixtures only).
 
 Fixture dates are in February 2026 (past, and clear of any DST change); the query
-tests pin "now" with the hidden --now flag, so results never depend on the clock.
+tests pin "now" with the hidden --now flag and the time zone with TZ (all-day and floating
+events are read as local time), so results never depend on the clock or the machine.
 """
 from __future__ import annotations
 
@@ -13,6 +14,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -23,6 +25,9 @@ SCRIPTS = PACK / "scripts"
 FIXTURE = PACK / "tests" / "fixtures" / "sample_itinerary.ics"
 sys.path.insert(0, str(SCRIPTS))
 import ics_lib  # noqa: E402
+
+os.environ["TZ"] = "America/New_York"  # inherited by the scripts under test
+time.tzset()
 
 SECRET_TOKEN = "tok3n-should-never-appear"
 
