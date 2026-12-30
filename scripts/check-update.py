@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-# DTG: 202612171537 | STATUS: CURRENT
+# DTG: 202612291708 | STATUS: CURRENT
 """Advisory update check: once per interval, ask the remote you cloned from for its release tags.
 
-Silent when up to date, offline, disabled or unsure; never exits non-zero; changes nothing but one small
-state file (`.2mod1/update_check.json`, git-ignored). Network use is one `git ls-remote --tags` against the
-configured remote (default `origin`), at most once per `[updates] interval_days`. Disable: `[updates] check = false`.
+Silent when up to date, offline or disabled; never exits non-zero; changes nothing but one small state file
+(`.2mod1/update_check.json`, git-ignored). A shallow clone with no release tag in its history cannot be compared,
+and the notice says so. Network use is one `git ls-remote` (tags and default branch) against the configured
+remote (default `origin`), at most once per `[updates] interval_days`. Disable: `[updates] check = false`.
 """
 from __future__ import annotations
 
@@ -21,6 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 TAG_RE = re.compile(r"^v(\d+)\.(\d+)\.(\d+)\Z", re.ASCII)
 REMOTE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*\Z", re.ASCII)
+BRANCH_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]*\Z", re.ASCII)  # it goes into a command the agent may run
 LS_REMOTE_TIMEOUT_S = 5
 
 
@@ -61,20 +63,47 @@ def _current(root: Path) -> str | None:
     return max(versions, key=lambda t: _ver(t)) if versions else None  # type: ignore[arg-type,return-value]
 
 
-def _latest_remote(root: Path, remote: str) -> str | None:
-    out = _git(root, "ls-remote", "--tags", "--refs", remote)
+def _is_shallow(root: Path) -> bool:
+    return (_git(root, "rev-parse", "--is-shallow-repository") or "").strip() == "true"
+
+
+def _ask_remote(root: Path, remote: str) -> tuple[str, str | None] | None:
+    """(highest release tag or "" when the remote lists none, default branch or None); None when the ask failed."""
+    out = _git(root, "ls-remote", "--symref", remote, "HEAD", "refs/tags/*")
     if out is None:
         return None
-    tags = [ln.split("refs/tags/", 1)[1].strip() for ln in out.splitlines() if "refs/tags/" in ln]
-    versions = [t for t in tags if _ver(t)]
-    return max(versions, key=lambda t: _ver(t)) if versions else None  # type: ignore[arg-type,return-value]
+    versions: list[str] = []
+    branch: str | None = None
+    for line in out.splitlines():
+        value, _, name = line.partition("\t")
+        if name == "HEAD" and value.startswith("ref: refs/heads/"):
+            branch = value[len("ref: refs/heads/"):]
+        elif name.startswith("refs/tags/") and _ver(name[len("refs/tags/"):]):
+            versions.append(name[len("refs/tags/"):])
+    latest = max(versions, key=lambda t: _ver(t)) if versions else ""  # type: ignore[arg-type,return-value]
+    return latest, branch
 
 
-def _message(current: str, latest: str, remote: str) -> str:
-    return (
-        f"2MOD1 UPDATE: {latest} is available (this copy is {current}). Tell the user once, in one line. "
-        f"To upgrade, from the workspace root: `git pull --ff-only {remote} main`, then "
-        "`python3 scripts/setup-2mod1.py` and `python3 scripts/verify-install.py`. "
+def _message(current: str | None, latest: str, remote: str, branch: str | None) -> str:
+    """current is None for a shallow clone whose history holds no release tag."""
+    if current is None:
+        head = (
+            "2MOD1 UPDATE CHECK: this copy is a shallow clone with no release tag in its history, so whether it is "
+            f"behind {latest} (the newest release tag on remote `{remote}`) cannot be determined. "
+            f"Tell the user once, in one line. To find out: `git fetch --unshallow --tags {remote}`. "
+        )
+    else:
+        usable = branch if branch and BRANCH_RE.match(branch) else None
+        note = "" if usable else " (BRANCH is the remote's default branch)"
+        head = (
+            f"2MOD1 UPDATE: remote `{remote}` has release tag {latest} (this copy is {current}). "
+            "Tell the user once, in one line. To upgrade, from the workspace root: "
+            f"`git pull --ff-only {remote} {usable or 'BRANCH'}`{note}, then "
+            "`python3 scripts/setup-2mod1.py` and `python3 scripts/verify-install.py`. "
+        )
+    return head + (
+        f"If `{remote}` is not the 2mod1 repository (your own repository, or a fork with its own tags), its tags "
+        "are not 2mod1 releases: set `[updates] remote` to a remote that is. "
         "Turn this check off with `[updates] check = false` in 2mod1.toml."
     )
 
@@ -91,7 +120,7 @@ def check(root: Path, cfg: dict, now: float | None = None) -> str | None:
         interval = float(upd.get("interval_days", 7)) * 86400
         now = time.time() if now is None else now
         current = _current(root)
-        if current is None:
+        if current is None and not _is_shallow(root):
             return None
         state_path = root / ".2mod1" / "update_check.json"
         try:
@@ -101,15 +130,17 @@ def check(root: Path, cfg: dict, now: float | None = None) -> str | None:
         if not isinstance(state, dict):
             state = {}
         latest = state.get("latest") if isinstance(state.get("latest"), str) else None
+        branch = state.get("branch") if isinstance(state.get("branch"), str) else None
         checked = state.get("checked")
         checked = float(checked) if isinstance(checked, (int, float)) and not isinstance(checked, bool) else 0.0
         if now - checked >= interval:
-            found = _latest_remote(root, remote)
-            latest = found or latest  # a failed ask keeps the last known answer
+            found = _ask_remote(root, remote)
+            if found is not None:  # a failed ask keeps the last known answer; an empty tag list replaces it
+                latest, branch = found
             state_path.parent.mkdir(parents=True, exist_ok=True)
-            state_path.write_text(json.dumps({"checked": now, "latest": latest}), encoding="utf-8")
-        if latest and _ver(latest) and _ver(latest) > _ver(current):  # type: ignore[operator]
-            return _message(current, latest, remote)
+            state_path.write_text(json.dumps({"checked": now, "latest": latest, "branch": branch}), encoding="utf-8")
+        if latest and _ver(latest) and (current is None or _ver(latest) > _ver(current)):  # type: ignore[operator]
+            return _message(current, latest, remote, branch)
         return None
     except Exception:  # advisory only: nothing here may break a session
         return None

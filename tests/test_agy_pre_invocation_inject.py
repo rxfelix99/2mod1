@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202612181653 | STATUS: CURRENT
+# DTG: 202612291708 | STATUS: CURRENT
 """Antigravity drops plain text printed by a PreInvocation hook; only an injectSteps document reaches the model.
 
 run-hook.py pre_invocation --harness agy must therefore print exactly one JSON document of the form
@@ -105,6 +105,28 @@ class TestAgyMainFlush(unittest.TestCase):
         self.assertEqual(len(msgs), 1)
         self.assertIn("overlay says hello", msgs[0])
         self.assertIn("DTG=202601010000", msgs[0])
+
+    def test_failing_core_hook_still_flushes_one_document(self) -> None:
+        def fake_run(cmd, **kw):
+            name = Path(cmd[1]).name
+            if name == "check-dtg-stamps.py":
+                return subprocess.CompletedProcess(cmd, 0, stdout="DTG=202601010000\n", stderr="")
+            return subprocess.CompletedProcess(cmd, 3, stdout="core said this\n", stderr="")
+
+        import contextlib
+        import io
+        from unittest import mock
+
+        out = io.StringIO()
+        with mock.patch.object(RH, "load_config", return_value=(REPO_ROOT, {}, None)), \
+                mock.patch.object(RH.subprocess, "run", side_effect=fake_run), \
+                mock.patch("sys.stdin", io.StringIO("{}")), contextlib.redirect_stdout(out):
+            rc = RH.main(["pre_invocation", "--harness", "agy"])
+        self.assertEqual(rc, 3)
+        self.assertTrue(out.getvalue(), "nothing was flushed")
+        msg = json.loads(out.getvalue())["injectSteps"][0]["ephemeralMessage"]
+        self.assertIn("DTG=202601010000", msg)
+        self.assertIn("core said this", msg)
 
     def test_silent_hooks_print_nothing(self) -> None:
         saved = dict(self.CORE)

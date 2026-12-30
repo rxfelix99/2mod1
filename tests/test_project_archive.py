@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-# DTG: 202612221428 | STATUS: CURRENT
+# DTG: 202612291708 | STATUS: CURRENT
 """Archived projects: audit-project.py and open-project.py report ARCHIVED, and close-project.py --archive writes
 the README banner, the plan and SBS status lines and the log entry in one format, then verifies them."""
 from __future__ import annotations
 
 import importlib.util
+import json
 import os
 import re
 import shutil
@@ -157,6 +158,59 @@ class TestArchivedVerdict(ArchiveCase):
     def test_live_project_still_opens_ready(self) -> None:
         op = _run(self.ws, "open-project.py", SLUG)
         self.assertIn("OPEN — ready", op.stdout)
+
+
+class TestArchiveGuards(ArchiveCase):
+    def archive(self) -> subprocess.CompletedProcess:
+        return _run(self.ws, "close-project.py", SLUG, "--archive", "--rule11", "x", "--now", NOW)
+
+    def test_sbs_step_in_an_archived_project_is_flagged(self) -> None:
+        self.close_all_steps()
+        self.assertEqual(self.archive().returncode, 0)
+        sbs = self.p("sbs").read_text(encoding="utf-8")
+        self.p("sbs").write_text(sbs + "\n## S1 — left over\n", encoding="utf-8")
+        au = _run(self.ws, "audit-project.py", SLUG)
+        self.assertEqual(au.returncode, 1)
+        self.assertIn("ARCHIVED_SBS_NOT_EMPTY: S1", au.stdout)
+
+    def test_missing_archive_status_line_is_flagged(self) -> None:
+        self.close_all_steps()
+        self.assertEqual(self.archive().returncode, 0)
+        for kind in ("plan", "sbs"):
+            with self.subTest(kind=kind):
+                kept = self.p(kind).read_text(encoding="utf-8")
+                self.p(kind).write_text(kept.replace("**Status:** ::archive — archived 2026-11-20.\n", ""), encoding="utf-8")
+                au = _run(self.ws, "audit-project.py", SLUG)
+                self.assertEqual(au.returncode, 1)
+                self.assertIn(f"ARCHIVE_STATUS_MISSING: {self.p(kind).name}", au.stdout)
+                self.p(kind).write_text(kept, encoding="utf-8")
+
+    def test_missing_lifecycle_row_refuses_and_writes_nothing(self) -> None:
+        self.close_all_steps()
+        readme = self.p("readme").read_text(encoding="utf-8")
+        self.p("readme").write_text(re.sub(r"^\| lifecycle \|.*\n", "", readme, flags=re.M), encoding="utf-8")
+        before = self.snapshot()
+        res = self.archive()
+        self.assertEqual(res.returncode, 1)
+        self.assertIn("ARCHIVE_REFUSED: LIFECYCLE_ROW_MISSING", res.stderr)
+        self.assertEqual(self.snapshot(), before)
+
+    def test_custom_store_receives_the_call_and_nothing_local_is_written(self) -> None:
+        hook = Path(self._tmp.name) / "close_hook.py"
+        hook.write_text(f"#!{sys.executable}\nimport json, sys\nprint(json.dumps(sys.argv[1:]))\nsys.exit(7)\n", encoding="utf-8")
+        hook.chmod(0o755)
+        (self.ws / "overlay").mkdir()
+        (self.ws / "overlay" / "2mod1.overlay.toml").write_text(
+            f'[stores]\nproject_store = "custom"\nclose_project_cmd = "{hook}"\n', encoding="utf-8")
+        self.close_all_steps()
+        before = self.snapshot()
+        for args, forwarded in ((("--archive", "--rule11", "two words"), ["--archive", "--rule11", "two words"]),
+                                (("--step", "S0"), ["--step", "S0"])):
+            with self.subTest(args=args):
+                res = _run(self.ws, "close-project.py", SLUG, *args)
+                self.assertEqual(res.returncode, 7, res.stdout + res.stderr)
+                self.assertEqual(json.loads(res.stdout), [SLUG, *forwarded])
+        self.assertEqual(self.snapshot(), before)
 
 
 class TestArchiveReviewFixes(ArchiveCase):

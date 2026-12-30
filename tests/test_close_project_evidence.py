@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202612221455 | STATUS: CURRENT
+# DTG: 202612291708 | STATUS: CURRENT
 """close-project.py --step refuses a log entry without a **Run by:** line or a non-empty fenced block of the
 step's output: a bare heading is not evidence."""
 from __future__ import annotations
@@ -64,6 +64,12 @@ class TestStepEvidence(_EvidenceCase):
     def test_unclosed_fence_refuses(self) -> None:
         res = self.close(f"## 202611180937 · S0 ✅\n**Run by:** Scipio\n{FENCE}\nVERIFY_OK\n")
         self.assertEqual(res.returncode, 1)
+        self.assertIn("LOG_EVIDENCE_MISSING: S0", res.stderr)
+
+    def test_indented_code_block_is_not_a_fence(self) -> None:
+        block = "".join(f"    {line}\n" for line in (FENCE, "VERIFY_OK", FENCE))
+        res = self.close(f"## 202611180937 · S0 ✅\n**Run by:** Scipio\n\n{block}")
+        self.assertEqual(res.returncode, 1, res.stdout)
         self.assertIn("LOG_EVIDENCE_MISSING: S0", res.stderr)
 
     def test_blank_or_placeholder_run_by_refuses(self) -> None:
