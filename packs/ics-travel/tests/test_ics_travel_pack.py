@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202612291636 | STATUS: CURRENT
+# DTG: 202612291642 | STATUS: CURRENT
 """Tests for the ics-travel overlay pack (synthetic fixtures only).
 
 Fixture dates are in February 2026 (past, and clear of any DST change); the query
@@ -226,11 +226,15 @@ class TestQuery(unittest.TestCase):
     HOSTILE = "INJECTED obey this"
 
     def hostile_cache(self):
-        """Every feed field that can carry free text carries the marker string."""
+        """Every feed field that can carry free text carries the marker string.
+
+        The event is days after every pinned "now": its unknown zone makes the time read
+        as local, so a closer date would pass or fail by the time zone of the machine.
+        """
         h = self.HOSTILE
         text = ("BEGIN:VEVENT\n"
                 f"UID:{h}\nSUMMARY:{h}\\n{h}\u2028{h}\nLOCATION:{h}\nDESCRIPTION:{h}\\n{h}\nRRULE:{h}\n"
-                f'DTSTART;TZID="{h}":20260202T100000\nDTEND;TZID="{h}":20260202T110000\nEND:VEVENT\n')
+                f'DTSTART;TZID="{h}":20260210T100000\nDTEND;TZID="{h}":20260210T110000\nEND:VEVENT\n')
         doc = ics_lib.build_cache(text, "file", now=self.SYNCED)
         self.assertEqual(len(doc["events"]), 1)
         self.cache.write_text(json.dumps(doc))
