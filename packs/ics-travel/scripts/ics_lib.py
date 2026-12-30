@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202612291637 | STATUS: CURRENT
+# DTG: 202612291651 | STATUS: CURRENT
 """Stdlib-only RFC 5545 (.ics) parser for the ics-travel overlay pack.
 
 Python 3.9+, no third-party packages. Parses VEVENT components into the
@@ -14,7 +14,7 @@ Contract:
   names are kept naive and flagged. VTIMEZONE blocks are ignored.
 * RRULE is not expanded: the first occurrence is kept with flag
   `rrule_not_expanded` and the raw rule string.
-* A malformed VEVENT (no DTSTART, unparseable date) is skipped and counted;
+* A malformed VEVENT (no DTSTART, unparseable or out-of-range date) is skipped and counted;
   the parser never raises on bad input.
 """
 from __future__ import annotations
@@ -127,6 +127,11 @@ def sanitize(value: Optional[str], cap: int) -> Optional[str]:
     if len(clean) > cap:
         clean = clean[: cap - 1].rstrip() + "…"
     return clean
+
+
+def sanitize_event(event: dict) -> dict:
+    """The event with every text field sanitized again: a cache may predate this sanitizer."""
+    return {k: sanitize(v, DESCRIPTION_CAP) if isinstance(v, str) else v for k, v in event.items()}
 
 
 def _zone(tzid: str):
@@ -274,8 +279,10 @@ def parse_ics(text: str) -> tuple:
                 stack.pop()
             if comp == "VEVENT" and props is not None:
                 try:
-                    events.append(_normalize(props))
-                except MalformedEvent:
+                    ev = _normalize(props)
+                    instant(ev), instant(ev, "end")  # the sort and the query need both
+                    events.append(ev)
+                except (ValueError, OverflowError):  # MalformedEvent, or a date out of range
                     skipped += 1
                 props = None
             continue

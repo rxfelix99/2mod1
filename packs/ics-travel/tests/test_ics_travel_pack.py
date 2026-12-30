@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202612291643 | STATUS: CURRENT
+# DTG: 202612291651 | STATUS: CURRENT
 """Tests for the ics-travel overlay pack (synthetic fixtures only).
 
 Fixture dates are in February 2026 (past, and clear of any DST change); the query
@@ -113,6 +113,15 @@ class TestParser(unittest.TestCase):
             events, skipped = ics_lib.parse_ics(junk)
             self.assertIsInstance(events, list)
             self.assertIsInstance(skipped, int)
+        for extreme in ("DTSTART:20260210T100000\nDURATION:P9999999999D",
+                        "DTSTART:20260210T100000\nDURATION:P99999999999999D",
+                        "DTSTART:20260210T100000\nDURATION:P" + "9" * 5000 + "D",
+                        "DTSTART:00010101T000000", "DTSTART;VALUE=DATE:00010101",
+                        "DTSTART;TZID=Asia/Tokyo:00010101T000000"):
+            with self.subTest(extreme=extreme[:60]):
+                good = "BEGIN:VEVENT\nSUMMARY:good\nDTSTART:20260210T100000Z\nEND:VEVENT\n"
+                events, skipped = ics_lib.parse_ics(f"{good}BEGIN:VEVENT\n{extreme}\nEND:VEVENT\n")
+                self.assertEqual(([e["summary"] for e in events], skipped), (["good"], 1))
         self.assertEqual(ics_lib.parse_ics("BEGIN:VEVENT\nDTSTART:20261399\nEND:VEVENT")[1], 1)
         self.assertEqual(ics_lib.parse_ics("BEGIN:VEVENT\nSUMMARY:never closed")[1], 1)
 
@@ -255,6 +264,37 @@ class TestQuery(unittest.TestCase):
                     hits = [ln for ln in r.stdout.splitlines() if self.HOSTILE in ln]
                     self.assertTrue(hits)
                     self.assertEqual([ln for ln in hits if not ln.startswith("| ")], [])
+
+    def test_cache_from_an_older_version_is_sanitized_on_read(self):
+        # v0.12.0 cached line separators and tag characters; its caches are accepted for 24 h.
+        doc = ics_lib.build_cache(FIXTURE.read_text(encoding="utf-8"), "file", now=self.SYNCED)
+        for ev in doc["events"]:
+            for key in ("uid", "summary", "location", "description", "rrule"):
+                ev[key] = f"safe\u2028{self.HOSTILE}\u2029{self.HOSTILE}\U000e0041"
+        self.cache.write_text(json.dumps(doc))
+        for args in ((), ("--next",), ("--json",), ("--allow-stale",)):
+            with self.subTest(args=args):
+                r = self.q(*args, hours_after=25 if args == ("--allow-stale",) else 1)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                hits = [ln for ln in r.stdout.splitlines() if self.HOSTILE in ln]
+                self.assertTrue(hits)
+                self.assertEqual([ln for ln in hits if not ln.startswith("| ")], [])
+                self.assertNotIn("\U000e0041", r.stdout)
+
+    def test_bar_holds_in_any_machine_time_zone(self):
+        self.hostile_cache()
+        now = (self.SYNCED + timedelta(hours=1)).isoformat()
+        for zone in ("UTC", "Pacific/Kiritimati", "Etc/GMT+12", "Asia/Kolkata"):
+            with self.subTest(zone=zone):
+                r = run("query-ics", "--cache", str(self.cache), "--now", now, env={**os.environ, "TZ": zone})
+                self.assertEqual(r.returncode, 0, r.stderr)
+                hits = [ln for ln in r.stdout.splitlines() if self.HOSTILE in ln]
+                self.assertTrue(hits)
+                self.assertEqual([ln for ln in hits if not ln.startswith("| ")], [])
+
+    def test_help_names_the_bar_on_json_output(self):
+        r = run("query-ics", "--help")
+        self.assertIn("strip it before parsing", " ".join(r.stdout.split()))
 
     def test_unknown_zone_name_shown_as_data(self):
         self.hostile_cache()

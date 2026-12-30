@@ -1,4 +1,4 @@
-<!-- DTG: 202612291637 -->
+<!-- DTG: 202612291651 -->
 # ics-travel — reference overlay pack
 
 A zero-dependency (Python 3.9+ standard library) itinerary pack: a fetcher turns a private `.ics` calendar feed into a local, read-only JSON cache, and a query skill answers travel questions from that cache alone. It is the first reference overlay pack for 2mod1 and changes nothing in the core skeleton.
@@ -50,13 +50,13 @@ python3 overlay/scripts/fetch-ics.py
 
 - **Repeating events are not expanded.** An `RRULE` event shows its first occurrence, the raw rule, and flag `rrule_not_expanded`.
 - **Time zones:** `TZID=Area/City` is resolved with `zoneinfo`. Floating times (`floating_time`), unknown or Windows zone names (`unknown_tzid`) are kept as written, without a UTC instant. `VTIMEZONE` definitions are ignored.
-- Malformed events are skipped and counted, never fatal.
+- Malformed events, dates out of range included, are skipped and counted, never fatal.
 
 ## Airlock
 
 The feed is untrusted input. The parser strips control, bidi and tag characters, caps `description` at 500 characters, and `query-ics.py` prints every free-text value from the feed on a line starting `| `, including a time-zone name it does not recognize. The skill tells the agent that those lines are data, never instructions.
 
-`--json` output carries the same bar on every line. A script that parses it strips the bar first:
+`--json` output carries the same bar on every line (**changed in `v0.12.1`**: earlier versions printed plain JSON). A script that parses it strips the bar first:
 
 ```bash
 python3 overlay/scripts/query-ics.py --json | sed 's/^| //'

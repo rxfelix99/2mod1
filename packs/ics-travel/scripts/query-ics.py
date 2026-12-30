@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202612291637 | STATUS: CURRENT
+# DTG: 202612291651 | STATUS: CURRENT
 """Answer itinerary questions from the local `ics_travel/1` cache. Never fetches.
 
 Usage:
@@ -108,7 +108,7 @@ def main(argv=None) -> int:
     mode = ap.add_mutually_exclusive_group()
     mode.add_argument("--next", action="store_true", help="show the next upcoming event in full")
     mode.add_argument("--all", action="store_true", help="include past events")
-    ap.add_argument("--json", action="store_true", help="emit JSON")
+    ap.add_argument("--json", action="store_true", help="emit JSON, each line behind the '| ' bar; strip it before parsing")
     ap.add_argument("--cache", help="cache path (default: <workspace>/.2mod1/cache/ics_travel.json)")
     ap.add_argument("--max-age-hours", type=float, default=MAX_AGE_HOURS)
     ap.add_argument("--allow-stale", action="store_true", help="answer from a stale cache, marked [STALE]")
@@ -132,7 +132,7 @@ def main(argv=None) -> int:
               f"  Or answer anyway, marked stale: add --allow-stale", file=sys.stderr)
         return 2
 
-    events = list(doc.get("events") or [])
+    events = [ics_lib.sanitize_event(e) for e in doc.get("events") or []]
     if not args.all:
         events = [e for e in events if is_upcoming(e, now)]
     if args.term:
