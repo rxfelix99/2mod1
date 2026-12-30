@@ -1,4 +1,4 @@
-<!-- DTG: 202612281353 -->
+<!-- DTG: 202612291643 -->
 # Section 7 — Version Pins, Transcript Schemas, and Clean-VM Baseline
 
 ## 7.1 Pinned Tool Versions (`2mod1.toml` `[versions]`)
@@ -22,7 +22,7 @@ Verified inside a clean Tart `2.42.0` `macos-golden-gate-vanilla:latest` virtual
 - **Sentinel probes:** `5/5` expected sentinels in `claude -p`; `6/6` in `agy --mode plan -p`.
 - **Workspace isolation (`/context`):** `6` workspace memory files (`5.3k` tokens) and `38` skills (`8` workspace + Claude Code built-ins, `6.1k` tokens), zero personal host files.
 
-**Current release (`v0.12.0`, 2026-12-28):** tested in a clean VM of `macOS 27.3` (Build `26C62`) with `claude 2.1.358` and `agy 1.6.4` installed. `setup-2mod1.py --mode 2mod` and `verify-install.py` exit `0` at `14,182 B` (`claude`) / `14,362 B` (`agy`), `git status --short` is empty, and all 244 core tests pass. The hook was fed payloads in both harnesses' formats; no signed-in `claude` or `agy` session ran, so the sentinel and `/context` figures above were not re-measured.
+**Current release (`v0.12.1`, 2026-12-29):** tested in a clean VM of `macOS 27.3` (Build `26C62`) with `claude 2.1.358` and `agy 1.6.5` installed. `setup-2mod1.py --mode 2mod` and `verify-install.py` exit `0` at `14,182 B` (`claude`) / `14,362 B` (`agy`), `git status --short` is empty, and all 244 core tests and 166 pack tests pass (2 core tests skipped). The `ics-travel` pack, installed by its README, printed a hostile time-zone name only behind the `| ` bar. No signed-in `claude` or `agy` session ran, so the sentinel and `/context` figures above were not re-measured.
 
 ## 7.5 Who Tests a New Tool Version
 You never test a new `claude` or `agy` release for `2mod1`; the maintainers do, and ship the result in a `2mod1` update (`git pull --ff-only origin main`). The pins above name the versions we tested. If your installed version is newer than a pin, nothing is wrong: update `2mod1` when the next release lands.
