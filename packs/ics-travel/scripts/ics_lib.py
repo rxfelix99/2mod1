@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202612181653 | STATUS: CURRENT
+# DTG: 202612291637 | STATUS: CURRENT
 """Stdlib-only RFC 5545 (.ics) parser for the ics-travel overlay pack.
 
 Python 3.9+, no third-party packages. Parses VEVENT components into the
@@ -20,6 +20,7 @@ Contract:
 from __future__ import annotations
 
 import re
+import unicodedata
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Optional
@@ -35,8 +36,6 @@ CACHE_NAME = "ics_travel.json"
 DESCRIPTION_CAP = 500
 TEXT_CAP = 300  # summary and location
 
-# C0/C1 controls except tab and newline, plus zero-width and bidi overrides.
-_CONTROL_RE = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f\u200b-\u200f\u202a-\u202e\u2066-\u2069]")
 _DATE_RE = re.compile(r"^(\d{4})(\d{2})(\d{2})$")
 _DATETIME_RE = re.compile(r"^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(Z?)$")
 _DURATION_RE = re.compile(
@@ -110,10 +109,21 @@ def unescape_text(value: str) -> str:
 
 
 def sanitize(value: Optional[str], cap: int) -> Optional[str]:
-    """Strip control and bidi characters (newlines kept) and cap the length."""
+    """Strip control and invisible format characters and cap the length.
+
+    Dropped: Cc except tab and newline, and all of Cf (bidi, zero-width and tag
+    characters). Line and paragraph separators and lone surrogates become spaces, so
+    a value cannot start a new line that lacks the "| " bar.
+    """
     if value is None:
         return None
-    clean = _CONTROL_RE.sub("", value).strip()
+    out = []
+    for ch in value:
+        cat = unicodedata.category(ch)
+        if cat == "Cf" or (cat == "Cc" and ch not in "\t\n"):
+            continue
+        out.append(" " if cat in ("Zl", "Zp", "Cs") else ch)
+    clean = "".join(out).strip()
     if len(clean) > cap:
         clean = clean[: cap - 1].rstrip() + "…"
     return clean
