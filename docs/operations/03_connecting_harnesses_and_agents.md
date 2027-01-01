@@ -1,4 +1,4 @@
-<!-- DTG: 202612281405 -->
+<!-- DTG: 202701010139 -->
 # Chapter 3 — Connecting Harnesses and Agents
 
 ## 3.1 Division of Labor Between Two Executives
@@ -35,8 +35,8 @@ The `PreToolUse` hook backs the rule for shared memory and law: a file edit ther
 
 ## 3.5 Model and Effort Tier Discipline
 Match reasoning cost to task risk (`_plan` and `_sbs` steps record `**Run on:** <model> · <effort>`):
-- **Planning, Architecture, and Reviews (`S0`–`S2`, `S4`, `open-project`, `peer-review`):** Higher reasoning tier (`Opus · Medium` for `Scipio`; `Carbon · Medium` or `Hydrogen · High` for `Solon`).
-- **Execution, Scripts, and Routine Hygiene (`S3`, `S5`):** Standard execution tier (`Sonnet · Medium/High` for `Scipio`; `Hydrogen · Medium` or `Flash · Medium/High` for `Solon`). Gemini models (`Carbon`, `Hydrogen`, `Neon`, `Flash`, and retiring `Argon`) share one unified `Gemini Models` 5-hour and weekly pool.
+- **Planning, Architecture, and Reviews (`S0`–`S2`, `S4`, `open-project`, `peer-review`):** Higher reasoning tier (`Opus · Medium` for `Scipio`; `Helium · High` for `Solon`).
+- **Execution, Scripts, and Routine Hygiene (`S3`, `S5`):** Standard execution tier (`Sonnet · Medium/High` for `Scipio`; `Helium · Medium` for `Solon`). `Helium` is included in every Antigravity plan; `Neon` and `Carbon` need a paid Google AI Pro plan (or an eligible device trial) or Ultra ([Antigravity models](https://antigravity.google/docs/models), read 2027-01-01). All Gemini models share one unified `Gemini Models` 5-hour and weekly pool.
 - **Switch Cost:** Switching models mid-session invalidates prompt caches on some harnesses; change models at step boundaries.
 
 ## 3.6 Measured Cross-Harness Traps

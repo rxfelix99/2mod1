@@ -1,4 +1,4 @@
-# DTG: 202612291712
+# DTG: 202701010139
 [workspace]
 name = "2mod1"
 mode = "1mod"                      # "1mod" (one existing plan, single exec) or "2mod" (both existing plans, dual-exec watch); no 2mod1 subscription
@@ -10,9 +10,9 @@ exec_a_name = "Solon"              # Antigravity (Gemini) executive name
 exec_a_tag = "::solon"
 exec_a_prefix = "solon: "
 exec_a_harness = "agy"
-exec_a_default_model = "gemini-4-carbon"   # Planning/Tier B (replaces retiring gemini-4-argon; Hydrogen fallback)
-exec_a_peer_review_model = "gemini-4-hydrogen-high"
-exec_a_default_effort = "medium"
+exec_a_default_model = "gemini-helium"   # Planning and architecture; included in every Antigravity plan
+exec_a_peer_review_model = "gemini-helium-high"
+exec_a_default_effort = "high"
 
 exec_b_name = "Scipio"             # Claude Code (Claude) executive name
 exec_b_tag = "::scipio"

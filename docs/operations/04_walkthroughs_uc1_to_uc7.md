@@ -1,4 +1,4 @@
-<!-- DTG: 202612281353 -->
+<!-- DTG: 202701010139 -->
 # Chapter 4 — Walkthroughs (`UC1`–`UC7`)
 
 Each walkthrough corresponds to a verified core use case (`UC1`–`UC7`).
@@ -59,7 +59,7 @@ Submit plans, docs, or drafts to the off-watch executive headlessly in read-only
 ```bash
 python3 scripts/peer-review.py docs/operations/01_overview_and_architecture.md --topic overview --dry-run
 ```
-**EXPECT:** Prints the read-only headless command (`--tools ""` for `claude`, `--mode plan` for `agy` defaulting to `gemini-4-hydrogen-high`).
+**EXPECT:** Prints the read-only headless command (`--tools ""` for `claude`, `--mode plan` for `agy` defaulting to `gemini-helium-high`).
 
 ## UC6 — Deep Memory and Drift Audit (Brainwash)
 Run periodic mechanical verification alongside judgement reconciliation of stale project claims and oversized files.

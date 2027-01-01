@@ -1,4 +1,4 @@
-<!-- DTG: 202612281405 -->
+<!-- DTG: 202701010139 -->
 # Section 3 — Configuration (`2mod1.toml` and `2mod1.overlay.toml`)
 
 `scripts/lib/config.py` loads `2mod1.toml` and deep-merges `<overlay_root>/2mod1.overlay.toml` if present (`$TWOMOD1_OVERLAY` overrides `[workspace] overlay_root`). Python `3.11+` uses standard-library `tomllib`; Python `3.9`–`3.10` uses the built-in `_fallback_toml_loads` parser verified for parity in `tests/test_config_and_watch.py`.
@@ -11,11 +11,11 @@
 | `workspace.overlay_root` | string | `"overlay"` | `config.py`, `setup-2mod1.py`, `verify-install.py`, `index-store.py` |
 | `agents.exec_a_name` / `exec_b_name` | string | `"Solon"` / `"Scipio"` | `watch.py`, `sync-skills.py`, `peer-review.py` |
 | `agents.exec_a_harness` / `exec_b_harness` | string | `"agy"` / `"claude"` | `check-hard-stops.py` (tells which exec is writing; needs one `"agy"` and one `"claude"`) |
-| `agents.exec_a_default_effort` / `exec_b_default_effort` | string | `"medium"` / `"medium"` | Tier guidance (Chapter 3 §3.5); no script reads them |
+| `agents.exec_a_default_effort` / `exec_b_default_effort` | string | `"high"` / `"medium"` | Tier guidance (Chapter 3 §3.5); no script reads them |
 | `agents.exec_a_tag` / `exec_b_tag` | string | `"::solon"` / `"::scipio"` | Conventions and digests |
 | `agents.exec_a_prefix` / `exec_b_prefix` | string | `"solon: "` / `"scipio: "` | Memory commit discipline |
-| `agents.exec_a_default_model` | string | `"gemini-4-carbon"` | Planning and architecture (`Hydrogen` fallback) |
-| `agents.exec_a_peer_review_model` | string | `"gemini-4-hydrogen-high"` | `peer-review.py` |
+| `agents.exec_a_default_model` | string | `"gemini-helium"` | Planning and architecture |
+| `agents.exec_a_peer_review_model` | string | `"gemini-helium-high"` | `peer-review.py` |
 | `agents.exec_b_default_model` | string | `"opus"` | `peer-review.py` |
 | `paths.memory_dir` | string | `"memory"` (`"overlay/memory"` post-setup) | `check-memory-banks.py`, `retrieve-prompt-memories.py`, `audit-project.py`, `check-hard-stops.py` |
 | `paths.personality_dir` | string | `"overlay/personality"` | `verify-install.py`, `extract-personality.py` |

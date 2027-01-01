@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202612181653 | STATUS: CURRENT
+# DTG: 202701010139 | STATUS: CURRENT
 from __future__ import annotations
 
 import argparse
@@ -330,7 +330,7 @@ def main(argv: list[str] | None = None) -> int:
     if target == "claude":
         model = args.model or agents.get("exec_b_default_model", "opus")
     else:
-        model = args.model or agents.get("exec_a_peer_review_model", "gemini-4-hydrogen-high")
+        model = args.model or agents.get("exec_a_peer_review_model", "gemini-helium-high")
     cmd = peer_command(target, model, prompt)
 
     if args.dry_run:
