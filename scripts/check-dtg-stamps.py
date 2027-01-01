@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202612111504 | STATUS: CURRENT
+# DTG: 202701010128 | STATUS: CURRENT
 from __future__ import annotations
 
 import argparse
@@ -61,16 +61,41 @@ def iter_all_stamped_files(root: Path) -> list[Path]:
     return files
 
 
+def agy_edit_pairs(tool_input: dict) -> list[tuple[str, str]]:
+    """Every (added, replaced) text pair of an Antigravity edit call.
+
+    `edit_file` sends Target and Replacement, or an `Edits` list of such pairs (which can arrive as JSON text);
+    `multi_replace_file_content` sends `ReplacementChunks`. Text that cannot be parsed counts as added text,
+    so the stamp checks still see it.
+    """
+    chunks = tool_input.get("Edits") or tool_input.get("ReplacementChunks") or []
+    if isinstance(chunks, str):
+        try:
+            chunks = json.loads(chunks)
+        except ValueError:
+            pass
+    if not isinstance(chunks, list):
+        chunks = [chunks]
+    pairs = []
+    for c in [tool_input, *chunks]:
+        if isinstance(c, dict):
+            pairs.append((str(c.get("Replacement") or c.get("ReplacementContent") or ""),
+                          str(c.get("Target") or c.get("TargetContent") or "")))
+        elif isinstance(c, str):
+            pairs.append((c, ""))
+    return pairs
+
+
 def added_text(tool_name: str, tool_input: dict) -> tuple[str, str]:
     """Return (added, unchanged) text tuple for file/shell tool inputs."""
     if not isinstance(tool_input, dict):
         return "", ""
     if tool_name in {"Write", "write_file", "write_to_file"}:
         return str(tool_input.get("content") or tool_input.get("Content") or ""), ""
-    if tool_name in {"Edit", "edit_file", "replace_file_content"}:
-        new_s = str(tool_input.get("new_string") or tool_input.get("Replacement") or tool_input.get("ReplacementContent") or "")
-        old_s = str(tool_input.get("old_string") or tool_input.get("Target") or tool_input.get("TargetContent") or "")
-        return new_s, old_s
+    if tool_name in {"Edit", "edit_file", "replace_file_content", "multi_replace_file_content"}:
+        pairs = [(str(tool_input.get("new_string") or ""), str(tool_input.get("old_string") or ""))]
+        pairs += agy_edit_pairs(tool_input)
+        return "\n".join(n for n, _ in pairs if n), "\n".join(o for _, o in pairs if o)
     if tool_name == "MultiEdit":
         edits = tool_input.get("edits") or []
         new_parts = [str(e.get("new_string") or "") for e in edits if isinstance(e, dict)]
@@ -177,7 +202,7 @@ READING_LINE_RE = re.compile(r"(?m)^\s*(?:DTG=)?(20\d{10})\s*$")
 DTG_SCRIPT_READING_RE = re.compile(r"check-dtg-stamps\.py\s*(?:$|[;&|\n)])")
 BASH_TOOLS = {"Bash", "run_command"}
 WRITE_FILE_TOOLS = {"Write", "write_file", "write_to_file"}
-EDIT_FILE_TOOLS = {"Edit", "MultiEdit", "edit_file", "replace_file_content"}
+EDIT_FILE_TOOLS = {"Edit", "MultiEdit", "edit_file", "replace_file_content", "multi_replace_file_content"}
 
 
 def runs_date_reading(cmd: str) -> bool:
