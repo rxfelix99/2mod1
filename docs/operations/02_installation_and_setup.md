@@ -1,4 +1,4 @@
-<!-- DTG: 202701010145 -->
+<!-- DTG: 202701010151 -->
 # Chapter 2 — Installation and Setup
 
 ## 2.1 Prerequisites on a Standard Mac
@@ -14,7 +14,7 @@ On a standard macOS node (`macOS 13.0+`):
 **DO:** (from your home folder; never inside another project, because `claude` loads `CLAUDE.md` from every parent folder and `verify-install.py` warns when it finds one)
 ```bash
 cd ~
-git clone --branch v0.13.0 https://github.com/rxfelix99/2mod1.git
+git clone --branch v1.0.0 https://github.com/rxfelix99/2mod1.git
 cd 2mod1
 python3 scripts/setup-2mod1.py --mode 1mod --harness claude
 ```
@@ -66,6 +66,12 @@ python3 scripts/sync-skills.py
 python3 scripts/verify-install.py
 ```
 When upstream adds scripts or updates law, `git pull --ff-only` updates the skeleton cleanly without touching `overlay/`.
+
+**Upgrading to `v1.0.0` from an earlier release.** This release adds guided mode ([2.8](#28-guided-mode)). Your install stays at the `standard` level, with no hints, until you run `python3 scripts/guide-user.py level on`. Four things change at either level:
+- **Your settings are protected from agents.** An agent can no longer edit `2mod1.toml`, `overlay/2mod1.overlay.toml`, `.2mod1/` or the overlay's `skills/`, `scripts/` and `guidance/` folders with its file tools. Edit them yourself, or use 2mod1's own commands. If you had an agent maintain overlay skills, this is the change you will notice.
+- **Some commands ask you first.** `setup-2mod1.py`, and any `guide-user.py` command that changes something, bring up your harness's permission prompt. In a headless run (`TWOMOD1_HEADLESS=1`) they are refused.
+- **`sync-skills.py` is needed once,** as in the steps above, because there is a new skill. Until you run it, `verify-install.py` reports `SKILL_PARITY_FAIL`.
+- **Output changed slightly.** `verify-install.py` prints one more line, `guidance:`, and `index-store.py --search` refreshes its own index, so you no longer rebuild it by hand.
 
 **Update notice.** At session start, at most once every 7 days, `scripts/check-update.py` asks the remote you cloned from (`origin`, GitHub) for its release tags and default branch with one `git ls-remote` call (5-second limit). If a newer `vMAJOR.MINOR.PATCH` exists, your agent tells you in one line and names the upgrade commands above, using that default branch; the notice returns at each session start until you upgrade or turn the check off. The check reads any `vMAJOR.MINOR.PATCH` tag on that remote as a release, so if `origin` is your own repository or a fork with its own tags, set `[updates] remote` to a remote that carries the 2mod1 releases. In a shallow clone whose history holds no release tag, the two cannot be compared: the notice says so and names `git fetch --unshallow --tags origin`. Nothing is downloaded or changed except one small file, `.2mod1/update_check.json` (git-ignored), that remembers when it last asked and the newest tag it saw. Offline, or on any error, it asks nothing new and stays silent, or repeats the last notice from that file. On the public HTTPS address the request is the same anonymous one a `git clone` makes: GitHub sees your network address and a request for the tag list, and no workspace content or version data is sent. If you cloned over SSH, or your git is set up to send GitHub credentials, GitHub also sees that account, as it does for every `git pull`. To turn it off, set `[updates] check = false` in `2mod1.toml`; to change the cadence, set `interval_days`.
 
