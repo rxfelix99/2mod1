@@ -2,7 +2,7 @@
 name: feedback_confirmation_must_discriminate
 description: "Every verification check must be able to fail when the rival hypothesis is true."
 ---
-<!-- DTG: 202612281334 -->
+<!-- DTG: 202701010128 -->
 # A Confirmation Must Be Able to Come Out Negative
 
 Before running any check or writing an `EXPECT` block, finish the sentence:
@@ -48,3 +48,12 @@ If the answer is blank, the test discriminates nothing. Include a negative contr
 **An A/B comparison needs two control arms.** Two versions of a rules text tied at full marks; an arm given no text at all scored nearly as high, because the multiple-choice options gave the answers away. Run one arm without the material and one with a known defect first. If the empty arm scores near the top, discard the question set. Run the arms from a folder outside the workspace, or every arm may load the workspace law.
 
 **Prove a grader fails wrong answers, then read what it failed.** Give it a wrong answer, a random fragment, the input echoed back and one constant answer: graders that passed all of these had ranked models for weeks. A grader can also fail right answers, so read each failed answer against its source before reporting a score; two models failing the same case the same way points at the key. Rerun the grader after any naming change it parses.
+**When every right answer is the same answer, a higher score can be bias.** A model given extra evidence went from 9 to 17 right of 30, but all 30 answers were "dismiss", so a prompt that only dismisses more would score as well. Add an arm with unrelated evidence of the same form, and cases whose right answer is the opposite. Count independent causes, not cases, before quoting a p value: those 8 gains came from 2 causes.
+
+**For a tool that merges into or rewrites a record, list every field and line the old text can hold,** and test that each one either survives or is reported as a change. A tool with 32 green tests still dropped values in places no test named.
+
+**A gate's test asserts the literal limit.** A test that takes the limit from the code under test still passes when the limit is doubled.
+
+**Test the input with the item left out.** A record missing from a reply was read as "has none", so the check let it through.
+
+**Clean stored data on read as well as on write.** A new sanitizer does nothing for a cache the previous release wrote. Test with a store written by that release. Run a new time-dependent test under `TZ=UTC` too: a fixture near "now" can pass in one zone and fail in another.

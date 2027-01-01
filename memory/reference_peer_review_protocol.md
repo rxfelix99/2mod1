@@ -2,7 +2,7 @@
 name: reference_peer_review_protocol
 description: "Headless cross-model read-only Executive Peer Review contract and anti-authority-laundering invariant."
 ---
-<!-- DTG: 202612281334 -->
+<!-- DTG: 202701010128 -->
 # Executive Peer Review Protocol (`2mod` Mode)
 
 - **Dispatcher:** `python3 scripts/peer-review.py <artifact_path> --topic <slug>`
@@ -33,3 +33,12 @@ description: "Headless cross-model read-only Executive Peer Review contract and 
 - **Give the reviewer the full rule, not its summary.** A reviewer that saw only a one-line extract of a rule reported a blocking violation that the full text allows. Name the file that holds the full rule so it is inlined.
 - **A repair to a gate gets its own review.** A repaired gate passed its tests and mutants, and two reviews still found real defects in it. For such a gate a second, larger reviewer can find what the first missed, at several times the quota cost; keep the cheaper one as the default.
 - **A model alias follows the installed harness version.** The same alias (`opus`) resolved to different model versions in two installs on one machine. After a model release or an upgrade, run `claude -p --model <alias> --output-format json "ok"` and read `modelUsage`.
+- **Judge a review gate over its rounds.** A first verdict is rarely a plain pass. In one set of 16 topics reviewed more than once, 3 were clear of blocking findings after round 1 and 11 after round 2. Measure the rounds before calling a gate unworkable.
+- **The author does not grade their own fix.** After a blocking finding, only the reviewer's next round can mark it fixed. In that round, list each earlier finding with its answer.
+- **Ask for a line-by-line answer.** Number the lines of a rule text and ask for AGREE, or DISAGREE with replacement wording and an input that breaks the line. Taking the reviewer's wording verbatim settles the line; changing it needs another round. Say which wordings are yours and which are the user's ruling.
+- **A critique stays inside the author's frame.** Two reviews of one plan found 15 faults, yet neither proposed the simpler method that the reviewer's own blind draft then used (one pair, so a heuristic). When the shape of a design is still open, let the peer propose it in a page or two with its assumptions marked, then measure and design, then have the peer critique. Never build an unmeasured proposal.
+- **Build the packet before you offer the review.** An offer written from memory named the wrong file, or no diff, more than once. Name the packet that will be sent, and put in it every figure the draft quotes, so that none comes back as unverified.
+- **A caller inventory carries the source line.** A hit sent as `path:line` with no text cannot be told from a comment, and one blocking finding was wrong for that reason. Reading your own packet before sending it also finds errors.
+- **Keep a draft of shared text as exact edits, not as a finished copy.** Another session can change the file while approval is pending. A script whose old text must occur exactly once can be run again on the live file; then compare its changed lines with the approved ones.
+- **Check which branch holds the code** before a billed review, and record each finding's disposition in the same act as its fix. When a reviewer judges old findings, give it the later rulings and check every one it calls open.
+- **When two records contradict each other, test the system.** The wrong record may not be the one the finding names. A real finding can carry a wrong sub-claim, so rule on each part.

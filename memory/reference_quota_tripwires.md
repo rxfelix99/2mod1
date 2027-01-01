@@ -2,7 +2,7 @@
 name: reference_quota_tripwires
 description: "Consumer Pro subscription quota tripwire thresholds and 1mod vs 2mod state machine."
 ---
-<!-- DTG: 202612281334 -->
+<!-- DTG: 202701010128 -->
 # Quota Tripwires (`1mod` & `2mod`)
 
 `scripts/check-quota.py` evaluates consumer Pro 5-hour and weekly quota readings and prints a `dtg=YYYYMMDDTTTT` stamp on both `--record` and `--status` so cached readings are never mistaken for live state:
@@ -11,3 +11,4 @@ description: "Consumer Pro subscription quota tripwire thresholds and 1mod vs 2m
 - **Unified Gemini pool:** Gemini models (`Carbon`, `Hydrogen`, `Neon`, `Flash`, and retiring `Argon`) share a unified `Gemini Models` 5-hour and weekly quota pool; use `Carbon` or `Hydrogen` rather than `Argon`.
 - **A weekly average hides 5-hour bursts:** test a change of model or effort against the busiest 5-hour windows, not the weekly mean. The usage gauge moves in whole points, so small runs cannot be ranked by it.
 - **Record a baseline when you measure it:** Claude Code prunes transcripts after about 30 days, so token use recomputed later from transcripts reads far too low.
+- **A window can refill before its printed reset** (seen once; cause unknown). Read the usage again before parking work to wait for a reset.

@@ -2,7 +2,7 @@
 name: feedback_check_covers_what_it_reads
 description: "A filter covers only its literal values, a scheduler's exit code only the last run, a benchmark only the settings it ran with, git log --since only a stop condition on the walk, and a suite only the tree it reads."
 ---
-<!-- DTG: 202612281341 -->
+<!-- DTG: 202701010128 -->
 # A Check Covers Only What It Reads
 
 1. **A status filter covers its literal values.** A writer that adds a new status word (`pending`) is invisible to readers that count `queued`. Before trusting an empty or zero count from a queue, list the distinct status values in the file and compare them with the reader's filter.
@@ -17,5 +17,7 @@ description: "A filter covers only its literal values, a scheduler's exit code o
 9. **A clean copy is one environment: the one with nothing set.** After the clean-copy run, run the suite once more with the settings a real user would have active (a config overlay, an inherited environment variable), and check that the run wrote nothing outside its sandbox. A test that needs a known environment builds it (`env=` with the keys popped), never inherits it.
 10. **Patching a module global does not reach a default argument.** `def f(path=GLOBAL)` binds `GLOBAL` when the function is defined, so a test that patches the global still writes to the live path through the default. Pass every path explicitly from the entry point, or default to `None` and read the global at call time. After any suite that patches paths, read the live state file it guards.
 11. **A folder's date does not cover the files inside it.** A folder's modification time changes when an entry is added, removed or renamed, not when a file in it is edited. An age-based clean-up takes the newest file at any depth.
+12. **A checker that cleans its input hides what the real reader chokes on.** A comparison that stripped backticks reported a match on records the consumer could not parse. Run the consumer's own parser over the data as well, and report the two counts separately.
+13. **A warning to read before overwriting does not protect a hand-written note.** A command that replaced a field erased a person's note, and a written warning failed within the hour, because a skill ran the bare command. Keep hand-written text in its own field, or have the code preserve it.
 
 Related: [[feedback_evidence_scope_vs_claim]], [[feedback_confirmation_must_discriminate]].
