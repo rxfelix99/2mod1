@@ -1,4 +1,4 @@
-<!-- DTG: 202701010145 -->
+<!-- DTG: 202701010159 -->
 # Section 7 — Version Pins, Transcript Schemas, and Clean-VM Baseline
 
 ## 7.1 Pinned Tool Versions (`2mod1.toml` `[versions]`)
@@ -22,7 +22,7 @@ Verified inside a clean Tart `2.42.0` `macos-golden-gate-vanilla:latest` virtual
 - **Sentinel probes:** `5/5` expected sentinels in `claude -p`; `6/6` in `agy --mode plan -p`.
 - **Workspace isolation (`/context`):** `6` workspace memory files (`5.3k` tokens) and `38` skills (`8` workspace + Claude Code built-ins, `6.1k` tokens), zero personal host files.
 
-**Current release (`v0.13.0`, 2027-01-01):** tested in a clean VM of `macOS 27.3` (Build `26C62`) with `claude 2.1.358` and `agy 1.6.7` installed. `setup-2mod1.py` and `verify-install.py` exit `0` in `1mod` and `2mod` mode, `git status --short` is empty, and no test fails: of 263 core tests, 261 pass and 2 are skipped (they need Python 3.11), and all 169 pack tests pass. On a maintainer's signed-in Mac (`agy 1.6.7`), `peer-review.py` completed one live review with the new default `gemini-helium-high`. No signed-in session ran in the VM, so the sentinel and `/context` figures above were not re-measured.
+**Current release (`v1.0.0`, 2027-01-01):** tested in a clean VM of `macOS 27.3` (Build `26C62`) with `claude 2.1.358` and `agy 1.6.7` installed. `setup-2mod1.py` and `verify-install.py` exit `0` in `1mod` and `2mod` mode, `git status --short` is empty, and no test fails: of 608 core tests, 606 pass and 2 are skipped (they need Python 3.11), and all 169 pack tests pass. An upgrade from `v0.13.0` with the steps in [Chapter 2.6](../operations/02_installation_and_setup.md) passes `verify-install.py` and stays at the `standard` level. A signed-in `claude` session opened the first lesson with no refusal. `agy` was not signed in for this run; its guided sessions were tested in a signed-in VM on the builds before the release. The sentinel and `/context` figures above were not re-measured.
 
 ## 7.5 Who Tests a New Tool Version
 You never test a new `claude` or `agy` release for `2mod1`; the maintainers do, and ship the result in a `2mod1` update (`git pull --ff-only origin main`, then the two commands in [Chapter 2.6](../operations/02_installation_and_setup.md)). The pins above name the versions we tested. If your installed version is newer than a pin, nothing is wrong: update `2mod1` when the next release lands.
