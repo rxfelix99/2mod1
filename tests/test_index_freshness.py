@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202612311633 | STATUS: CURRENT
+# DTG: 202701010156 | STATUS: CURRENT
 """A search answers from the files as they are now: an upgrade or an edit needs no manual --rebuild."""
 from __future__ import annotations
 
@@ -71,8 +71,36 @@ class TestSearchIsFresh(unittest.TestCase):
             self.assertEqual(self.hits("alpha"), ["docs/a.md"])
         self.assertIn("INDEX_STALE", err.getvalue())
 
-    def test_a_reader_keeps_its_index_while_another_session_rebuilds(self) -> None:
-        """The new index replaces the old one whole; a rebuild that fails leaves the old one in place."""
+    def test_an_overlay_outside_the_workspace_is_indexed_and_refreshed(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            note = Path(tmp).resolve() / "note.md"
+            note.write_text("# N\n\necho\n", encoding="utf-8")
+            os.environ["TWOMOD1_OVERLAY"] = str(note.parent)
+            err = io.StringIO()
+            with redirect_stderr(err):
+                self.assertEqual(self.hits("echo"), [str(note)])
+                note.write_text("# N\n\nfoxtrot and more\n", encoding="utf-8")
+                self.assertEqual(self.hits("foxtrot"), [str(note)])
+            self.assertEqual(err.getvalue(), "")
+
+    def test_a_dangling_link_does_not_stop_the_refresh(self) -> None:
+        (self.root / "docs" / "gone.md").symlink_to(self.root / "nowhere.md")
+        self.page.write_text("# A\n\ngolf and more\n", encoding="utf-8")
+        err = io.StringIO()
+        with redirect_stderr(err):
+            self.assertEqual(self.hits("golf"), ["docs/a.md"])
+        self.assertEqual(err.getvalue(), "")
+
+    def test_an_open_reader_survives_the_swap(self) -> None:
+        conn = sqlite3.connect(str(self.db))
+        self.addCleanup(conn.close)
+        conn.execute("SELECT count(*) FROM docs_meta").fetchone()
+        (self.root / "docs" / "b.md").write_text("# B\n\nhotel\n", encoding="utf-8")
+        store.rebuild_index(self.root, CFG)
+        self.assertEqual(conn.execute("SELECT count(*) FROM docs_meta").fetchone()[0], 1)
+        self.assertEqual(self.hits("hotel"), ["docs/b.md"])
+
+    def test_a_failed_rebuild_leaves_the_old_index_in_place(self) -> None:
         with mock.patch.object(store, "extract_title", side_effect=RuntimeError("boom")):
             with self.assertRaises(RuntimeError):
                 store.rebuild_index(self.root, CFG)

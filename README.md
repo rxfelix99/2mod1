@@ -1,4 +1,4 @@
-<!-- DTG: 202701010151 -->
+<!-- DTG: 202701010156 -->
 # 2mod1
 
 > **Lay Down the Law.**
@@ -61,7 +61,7 @@ python3 scripts/setup-2mod1.py --mode 1mod --harness claude
 python3 scripts/verify-install.py
 ```
 
-Git then prints a long note that you are in "detached HEAD" state. That is expected when you clone a release tag; nothing is wrong. To upgrade later, run `git pull --ff-only origin main`, then `python3 scripts/sync-skills.py` and `python3 scripts/verify-install.py`, inside `2mod1`; once a week a session start checks GitHub for a newer release and tells you (see [Chapter 2.6](docs/operations/02_installation_and_setup.md)).
+Git prints a warning that the tag "is not a commit", then a long note that you are in "detached HEAD" state. Both are expected when you clone a release tag; nothing is wrong. To upgrade later, run `git pull --ff-only origin main`, then `python3 scripts/sync-skills.py` and `python3 scripts/verify-install.py`, inside `2mod1`; once a week a session start checks GitHub for a newer release and tells you (see [Chapter 2.6](docs/operations/02_installation_and_setup.md)).
 
 **Guided mode.** Setup turns guided mode on in a new install: 2mod1 offers the next useful step (a pack, a skill, a page of the manual), explains each refusal, and teaches itself lesson by lesson. To start the first lesson, run the line setup prints (`claude "/guidance start"`, or `agy -i "/guidance start"` for Antigravity). Turn it off or back on at any time, and choose how much it says:
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202612311633 | STATUS: CURRENT
+# DTG: 202701010156 | STATUS: CURRENT
 from __future__ import annotations
 
 import argparse
@@ -31,11 +31,21 @@ def iter_markdown_files(root: Path, cfg: dict) -> list[Path]:
         if not d.is_dir():
             continue
         for p in sorted(d.rglob("*.md")):
+            if not p.is_file():  # a dangling link, or a file removed during the walk
+                continue
             rp = p.resolve()
             if rp not in seen:
                 seen.add(rp)
                 files.append(p)
     return files
+
+
+def _rel(path: Path, root: Path) -> str:
+    """The path from the workspace, or the full path for an overlay kept outside it ($TWOMOD1_OVERLAY)."""
+    try:
+        return str(path.relative_to(root))
+    except ValueError:
+        return str(path)
 
 
 def extract_title(text: str, fallback: str) -> str:
@@ -75,7 +85,7 @@ def _build(db_path: Path, root: Path, cfg: dict) -> int:
         for path in files:
             raw = path.read_bytes()
             text = raw.decode("utf-8", errors="replace")
-            rel = str(path.relative_to(root))
+            rel = _rel(path, root)
             title = extract_title(text, path.stem)
             tags = " ".join(sorted(set(TAG_RE.findall(text))))
             dtg = extract_dtg_from_text(text) or ""
@@ -108,7 +118,7 @@ def is_stale(db_path: Path, root: Path, cfg: dict) -> bool:
     current = {}
     for path in iter_markdown_files(root, cfg):
         st = path.stat()
-        current[str(path.relative_to(root))] = (st.st_mtime, st.st_size)
+        current[_rel(path, root)] = (st.st_mtime, st.st_size)
     return current != indexed
 
 
