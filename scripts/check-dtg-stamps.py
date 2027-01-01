@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202701010128 | STATUS: CURRENT
+# DTG: 202701010143 | STATUS: CURRENT
 from __future__ import annotations
 
 import argparse
@@ -68,16 +68,17 @@ def agy_edit_pairs(tool_input: dict) -> list[tuple[str, str]]:
     `multi_replace_file_content` sends `ReplacementChunks`. Text that cannot be parsed counts as added text,
     so the stamp checks still see it.
     """
-    chunks = tool_input.get("Edits") or tool_input.get("ReplacementChunks") or []
-    if isinstance(chunks, str):
-        try:
-            chunks = json.loads(chunks)
-        except ValueError:
-            pass
-    if not isinstance(chunks, list):
-        chunks = [chunks]
+    edits: list = [tool_input]
+    for key in ("Edits", "ReplacementChunks"):
+        chunks = tool_input.get(key) or []
+        if isinstance(chunks, str):
+            try:
+                chunks = json.loads(chunks)
+            except ValueError:
+                pass
+        edits += chunks if isinstance(chunks, list) else [chunks]
     pairs = []
-    for c in [tool_input, *chunks]:
+    for c in edits:
         if isinstance(c, dict):
             pairs.append((str(c.get("Replacement") or c.get("ReplacementContent") or ""),
                           str(c.get("Target") or c.get("TargetContent") or "")))

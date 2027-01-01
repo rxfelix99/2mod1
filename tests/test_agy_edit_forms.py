@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202701010127 | STATUS: CURRENT
+# DTG: 202701010143 | STATUS: CURRENT
 """The stamp checks read every form of an Antigravity edit call.
 
 `edit_file` sends Target and Replacement, or an `Edits` list of such pairs (which can arrive as JSON text);
@@ -47,6 +47,7 @@ class TestAgyEditForms(unittest.TestCase):
             ("replace_file_content", CHUNK),
             ("multi_replace_file_content", {"ReplacementChunks": [CHUNK]}),
             ("multi_replace_file_content", {"ReplacementChunks": json.dumps([CHUNK])}),
+            ("multi_replace_file_content", {"Edits": [GOOD], "ReplacementChunks": [CHUNK]}),
         ):
             with self.subTest(tool=tool, args=args):
                 self.assertIn("FUTURE_DTG_DENIED", self._future(tool, args))
@@ -70,10 +71,11 @@ class TestAgyEditForms(unittest.TestCase):
                                     ("multi_replace_file_content", "ReplacementChunks",
                                      ("TargetContent", "ReplacementContent"))):
                 for stamp, denied in (("201901021200", True), ("201901021530", False)):
-                    with self.subTest(tool=tool, stamp=stamp):
-                        args = {"TargetFile": "x.md", key: [GOOD, dict(zip(pair, ("old", header.format(stamp))))]}
-                        msg = DTG.check_header_dtg_trace(tool, args, "s", "", tmp) or ""
-                        self.assertEqual("UNTRACED_HEADER_DTG_DENIED" in msg, denied)
+                    edits = [GOOD, dict(zip(pair, ("old", header.format(stamp))))]
+                    for value in (edits, json.dumps(edits)):
+                        with self.subTest(tool=tool, stamp=stamp, form=type(value).__name__):
+                            msg = DTG.check_header_dtg_trace(tool, {"TargetFile": "x.md", key: value}, "s", "", tmp) or ""
+                            self.assertEqual("UNTRACED_HEADER_DTG_DENIED" in msg, denied)
 
 
 if __name__ == "__main__":
