@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202701010139 | STATUS: CURRENT
+# DTG: 202701010145 | STATUS: CURRENT
 from __future__ import annotations
 
 import argparse
@@ -60,6 +60,13 @@ def peer_command(target: str, model: str, prompt: str) -> list[str]:
     if target == "claude":
         return ["claude", "-p", "--model", model, "--tools", "", "--permission-mode", "plan", prompt]
     return ["agy", "--mode", "plan", "--settings", AGY_DENY_SETTINGS, "--model", model, "-p", prompt]
+
+
+def peer_env() -> dict[str, str]:
+    """The reviewer's environment: TWOMOD1_HEADLESS=1, so guided mode adds no hint or explanation (spec §8, D7)."""
+    env = dict(os.environ)
+    env["TWOMOD1_HEADLESS"] = "1"
+    return env
 
 
 def sensitive_reason(path: Path) -> str | None:
@@ -198,7 +205,7 @@ def run_reviewer(cmd: list[str], cwd: Path, timeout: float) -> tuple[int, str, s
     group is killed, so a child the reviewer spawned cannot outlive the run or hold its output pipes open. A
     descendant that leaves the group and keeps the pipes open is not waited for beyond KILL_GRACE_S."""
     proc = subprocess.Popen(cmd, cwd=str(cwd), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-                            start_new_session=True)
+                            start_new_session=True, env=peer_env())
     try:
         out, err = proc.communicate(timeout=timeout)
         return proc.returncode, out, err, False
@@ -363,5 +370,16 @@ def main(argv: list[str] | None = None) -> int:
     return 0
 
 
+def _main_with_offer() -> int:
+    rc = main()
+    if rc == 0:
+        try:
+            from lib.guidance import offer_after_script
+            offer_after_script("peer-review")  # guided, terminal only, stderr only (spec §4)
+        except Exception:
+            pass
+    return rc
+
+
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(_main_with_offer())

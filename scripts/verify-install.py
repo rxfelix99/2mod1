@@ -173,7 +173,7 @@ def verify_workspace(root: Path | None = None) -> dict:
 
     return {
         "ok": len(errors) == 0,
-        "overlay_toml": str(overlay_toml.relative_to(repo_root)) if overlay_toml else None,
+        "overlay_toml": _shown(overlay_toml, repo_root) if overlay_toml else None,
         "overlay_presence": overlay_presence,
         "always_on_claude_bytes": always_on_claude,
         "always_on_agy_bytes": always_on_agy,
@@ -188,6 +188,51 @@ def verify_workspace(root: Path | None = None) -> dict:
         "errors": errors,
         "warnings": warnings,
     }
+
+
+def _shown(path: Path, root: Path) -> str:
+    """Repo-relative when inside the repo; absolute for an overlay relocated with $TWOMOD1_OVERLAY."""
+    try:
+        return str(path.relative_to(root))
+    except ValueError:
+        return str(path)
+
+
+def _state_watch_line() -> str | None:
+    """At guided only (standard output stays byte-identical): the state-watch report, if anything changed."""
+    try:
+        from lib import guidance, state_watch
+        root, cfg, _ = load_config(Path(__file__).resolve().parents[1])
+        if guidance.level_of(cfg)[0] != "guided":
+            return None
+    except Exception:
+        return None
+    try:
+        state, changed = state_watch.check(root, cfg)
+        has_copy = state_watch.load_baseline(root) is not None
+    except Exception as exc:  # D19 makes the watch the guarantee: a watch that cannot run says so (S6.1 T4)
+        return (f"state watch: could not be read ({type(exc).__name__}); "
+                "check with python3 scripts/guide-user.py watch status")
+    if state in ("missing", "damaged"):  # S7 F2: a lost baseline is reported, with or without changes
+        return "state watch: " + state_watch.report(changed, problem=state, has_copy=has_copy)
+    return "state watch: " + state_watch.report(changed) if state == "ok" and changed else None
+
+
+def _guidance_line() -> tuple[str, str | None]:
+    """One line at both levels (R5): the live guidance level, the help level and the commands that change them."""
+    from lib import guidance
+    root, cfg, _ = load_config(Path(__file__).resolve().parents[1])
+    level, warning = guidance.level_of(cfg)
+    other = "standard" if level == "guided" else "guided"
+    try:
+        prof = guidance.load_profile(root)
+    except Exception:
+        prof = None
+    shown = guidance.help_shown(cfg, prof)  # never `auto` alone while it does not estimate (S7 F8)
+    other_help = "more" if shown.split(",")[0] in ("some", "less") else "less"  # never the level in effect (S6.1 T2)
+    return (f"guidance: level={level} help={shown} "
+            f"(change: python3 scripts/guide-user.py level {other} ; python3 scripts/guide-user.py help {other_help})",
+            warning)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -218,6 +263,13 @@ def main(argv: list[str] | None = None) -> int:
             print("skill_parity: FAIL (see ERROR: SKILL_PARITY below)")
         print(f"watch: {report['watch_status']}")
         print(f"overlay: {report['overlay_presence']}")
+        line, warning = _guidance_line()
+        print(line)
+        if warning:
+            print(f"  WARN: {warning}", file=sys.stderr)
+        watch_line = _state_watch_line()
+        if watch_line:
+            print(watch_line)
         for warn in report["warnings"]:
             print(f"  WARN: {warn}", file=sys.stderr)
         if report["errors"]:
@@ -226,5 +278,16 @@ def main(argv: list[str] | None = None) -> int:
     return 0 if report["ok"] else 1
 
 
+def _main_with_offer() -> int:
+    rc = main()
+    if rc == 0:
+        try:
+            from lib.guidance import offer_after_script
+            offer_after_script("verify-install")  # guided, terminal only, stderr only (spec §4)
+        except Exception:
+            pass
+    return rc
+
+
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(_main_with_offer())

@@ -1,4 +1,4 @@
-<!-- DTG: 202701010143 -->
+<!-- DTG: 202701010145 -->
 # Section 7 — Version Pins, Transcript Schemas, and Clean-VM Baseline
 
 ## 7.1 Pinned Tool Versions (`2mod1.toml` `[versions]`)
@@ -25,7 +25,7 @@ Verified inside a clean Tart `2.42.0` `macos-golden-gate-vanilla:latest` virtual
 **Current release (`v0.13.0`, 2027-01-01):** tested in a clean VM of `macOS 27.3` (Build `26C62`) with `claude 2.1.358` and `agy 1.6.7` installed. `setup-2mod1.py` and `verify-install.py` exit `0` in `1mod` and `2mod` mode, `git status --short` is empty, and no test fails: of 263 core tests, 261 pass and 2 are skipped (they need Python 3.11), and all 169 pack tests pass. On a maintainer's signed-in Mac (`agy 1.6.7`), `peer-review.py` completed one live review with the new default `gemini-helium-high`. No signed-in session ran in the VM, so the sentinel and `/context` figures above were not re-measured.
 
 ## 7.5 Who Tests a New Tool Version
-You never test a new `claude` or `agy` release for `2mod1`; the maintainers do, and ship the result in a `2mod1` update (`git pull --ff-only origin main`). The pins above name the versions we tested. If your installed version is newer than a pin, nothing is wrong: update `2mod1` when the next release lands.
+You never test a new `claude` or `agy` release for `2mod1`; the maintainers do, and ship the result in a `2mod1` update (`git pull --ff-only origin main`, then the two commands in [Chapter 2.6](../operations/02_installation_and_setup.md)). The pins above name the versions we tested. If your installed version is newer than a pin, nothing is wrong: update `2mod1` when the next release lands.
 
 `agy 1.6.0`, checked by the maintainers on 2026-12-17: `agy --mode plan -p` loads all six sentinels in a `2mod1` workspace; the `--settings` deny list in `scripts/peer-review.py` refuses a file read that the same call without it performs (control run); the peer-review model `gemini-4-hydrogen-high` resolves. Not yet re-measured on `1.6.0`: the live `agy` hook contract and the `P1`–`P7` transcript schema; their unit tests pass against fixtures from earlier versions.
 

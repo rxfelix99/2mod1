@@ -1,0 +1,19 @@
+{
+ "refusal": {
+  "CONSENT_ASK": "an ask, not a refusal: the harness's own permission prompt shows the reason and the user answers it (D13)",
+  "CONSENT_DENIED_HEADLESS": "only in headless runs, which get no guidance (R10, spec §8)",
+  "DTG_OK": "check-dtg-stamps.py's own success line, not a hook refusal",
+  "OFF_WATCH_NOT_CHECKED": "an advisory on an allowed call, not a refusal: the guard could not tell who writes",
+  "INVALID_DTG": "check-dtg-stamps.py's command-line finding, not a hook refusal",
+  "DTG_HEADER_ADVISORY": "an advisory on an allowed call, not a refusal (spec §5 explains refusals only)"
+ },
+ "hard_stops": {
+  "unbounded_search_roots": "extends block_unbounded_search; that key's entry explains the refusal"
+ },
+ "scripts": {
+  "sync-skills": "a skill rebuild has no next step to offer; its own output names what it wrote"
+ },
+ "volume_i": {
+  "docs/operations/02_installation_and_setup.md#25-clean-vm-verification-baseline-s31": "release evidence (the clean-VM run that verified 2mod1), not something a user does or decides; verify-setup teaches the checks it reports"
+ }
+}

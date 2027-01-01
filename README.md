@@ -1,4 +1,4 @@
-<!-- DTG: 202701010141 -->
+<!-- DTG: 202701010145 -->
 # 2mod1
 
 > **Lay Down the Law.**
@@ -61,7 +61,17 @@ python3 scripts/setup-2mod1.py --mode 1mod --harness claude
 python3 scripts/verify-install.py
 ```
 
-Git then prints a long note that you are in "detached HEAD" state. That is expected when you clone a release tag; nothing is wrong. To upgrade later, run `git pull --ff-only origin main` inside `2mod1`; once a week a session start checks GitHub for a newer release and tells you (see [Chapter 2.6](docs/operations/02_installation_and_setup.md)).
+Git then prints a long note that you are in "detached HEAD" state. That is expected when you clone a release tag; nothing is wrong. To upgrade later, run `git pull --ff-only origin main`, then `python3 scripts/sync-skills.py` and `python3 scripts/verify-install.py`, inside `2mod1`; once a week a session start checks GitHub for a newer release and tells you (see [Chapter 2.6](docs/operations/02_installation_and_setup.md)).
+
+**Guided mode.** Setup turns guided mode on in a new install: 2mod1 offers the next useful step (a pack, a skill, a page of the manual), explains each refusal, and teaches itself lesson by lesson. To start the first lesson, run the line setup prints (`claude "/guidance start"`, or `agy -i "/guidance start"` for Antigravity). Turn it off or back on at any time, and choose how much it says:
+
+```bash
+python3 scripts/guide-user.py level off
+python3 scripts/guide-user.py level on
+python3 scripts/guide-user.py help less    # also: more, some, auto
+```
+
+An install you upgrade with `git pull` stays off until you turn it on. See [Chapter 2.8](docs/operations/02_installation_and_setup.md).
 
 For 2-model mode, also install the Antigravity CLI (`curl -fsSL https://antigravity.google/cli/install.sh | bash`), then:
 
@@ -89,7 +99,7 @@ Optional packs in [`packs/`](packs/) add domain tools (for example, `mac-posture
 
 Borland's Turbo C manuals split cleanly into Operations and Reference. This repository keeps the same two-volume layout:
 - **[Volume I — Operations Manual](docs/operations/README.md):** What `2mod1` does, the Habitation Thesis, architecture, macOS setup, connecting `claude` and `agy`, `UC1`–`UC7` walkthroughs, and self-interrogation prompts.
-- **[Volume II — Reference Manual](docs/reference/README.md):** Glossary, byte ceilings and writer authority, `2mod1.toml` keys, all 18 command-line interface (CLI) scripts, 8 canonical skills, overlay hook contracts, and version-pinned transcript schemas.
+- **[Volume II — Reference Manual](docs/reference/README.md):** Glossary, byte ceilings and writer authority, `2mod1.toml` keys, all 21 command-line interface (CLI) scripts, 9 canonical skills, overlay hook contracts, and version-pinned transcript schemas.
 
 ---
 
@@ -107,7 +117,7 @@ Borland's Turbo C manuals split cleanly into Operations and Reference. This repo
 | `reviews/` | Shared read-only Executive Peer Review contract |
 | `packs/` | Optional overlay packs (`ics-travel`, `mac-posture`), installed by copying into `overlay/` |
 | `overlay.example/` | Generic zero-PII example overlay demonstrating `UC7` |
-| `scripts/` | 18 verb-noun hyphenated Python 3.9+ stdlib CLI tools |
+| `scripts/` | 21 verb-noun hyphenated Python 3.9+ stdlib CLI tools |
 | `docs/operations/` | **Volume I — Operations Manual** (motivation, install, harnesses, `UC1`–`UC7`, next steps) |
 | `docs/reference/` | **Volume II — Reference Manual** (glossary, rules, config, CLI, skills, hooks, pins) |
 | `tests/` | Automated `pytest` / `unittest` suite and synthetic fixtures |

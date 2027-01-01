@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202612120947 | STATUS: CURRENT
+# DTG: 202612211849 | STATUS: CURRENT
 """Fixes from a fresh-install run: hook paths, advisory shape, overlay law stub, heredoc data, plan checkmarks."""
 from __future__ import annotations
 
@@ -41,9 +41,15 @@ class TestHookCommandsSurviveCd(unittest.TestCase):
             "UserPromptSubmit": {"hook_event_name": "UserPromptSubmit", "session_id": "t", "prompt": "hello"},
             "PreToolUse": {"hook_event_name": "PreToolUse", "session_id": "t", "tool_name": "Bash",
                            "tool_input": {"command": "date"}},
+            "PostToolUse": {"hook_event_name": "PostToolUse", "session_id": "t", "tool_name": "Skill",
+                            "tool_input": {"skill": "open-project"}},
+            "UserPromptExpansion": {"hook_event_name": "UserPromptExpansion", "session_id": "t",
+                                    "command_name": "open-project", "prompt": "x"},
         }
         with tempfile.TemporaryDirectory() as elsewhere:
-            env = dict(os.environ, CLAUDE_PROJECT_DIR=str(REPO_ROOT), TWOMOD1_HOOK_STATE_DIR=elsewhere)
+            sys.path.insert(0, str(REPO_ROOT / "tests"))
+            from guidance_isolation import isolated_env
+            env = isolated_env(Path(elsewhere) / "iso", CLAUDE_PROJECT_DIR=str(REPO_ROOT))
             for event, groups in settings["hooks"].items():
                 for group in groups:
                     for hook in group["hooks"]:

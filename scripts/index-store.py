@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-# DTG: 202611180929 | STATUS: CURRENT
+# DTG: 202612311633 | STATUS: CURRENT
 from __future__ import annotations
 
 import argparse
 import hashlib
 import json
+import os
 import re
 import sqlite3
 import sys
@@ -46,11 +47,20 @@ def extract_title(text: str, fallback: str) -> str:
 
 
 def rebuild_index(root: Path, cfg: dict) -> tuple[Path, int]:
+    """Build beside the live index, then swap: another session's search never meets a missing or partial one."""
     db_path = resolve_path(root, cfg, "fts_db_path")
     db_path.parent.mkdir(parents=True, exist_ok=True)
-    if db_path.exists():
-        db_path.unlink()
+    new_path = db_path.with_name(f"{db_path.name}.{os.getpid()}.new")
+    try:
+        new_path.unlink(missing_ok=True)
+        count = _build(new_path, root, cfg)
+        os.replace(new_path, db_path)
+    finally:
+        new_path.unlink(missing_ok=True)
+    return db_path, count
 
+
+def _build(db_path: Path, root: Path, cfg: dict) -> int:
     conn = sqlite3.connect(str(db_path))
     try:
         conn.execute(
@@ -80,15 +90,44 @@ def rebuild_index(root: Path, cfg: dict) -> tuple[Path, int]:
                 (rel, sha, st.st_mtime, len(raw)),
             )
         conn.commit()
-        return db_path, len(files)
+        return len(files)
     finally:
         conn.close()
 
 
-def search_index(root: Path, cfg: dict, query: str, limit: int = 10) -> list[dict]:
+def is_stale(db_path: Path, root: Path, cfg: dict) -> bool:
+    """True when a file was added, changed or removed since the index was built, or the index cannot be read."""
+    try:
+        conn = sqlite3.connect(str(db_path))
+        try:
+            indexed = {r[0]: (r[1], r[2]) for r in conn.execute("SELECT relpath, mtime, bytes FROM docs_meta")}
+        finally:
+            conn.close()
+    except sqlite3.Error:
+        return True
+    current = {}
+    for path in iter_markdown_files(root, cfg):
+        st = path.stat()
+        current[str(path.relative_to(root))] = (st.st_mtime, st.st_size)
+    return current != indexed
+
+
+def refresh_index(root: Path, cfg: dict) -> None:
+    """Rebuild a missing or stale index; a refresh that fails keeps the old index and says so."""
     db_path = resolve_path(root, cfg, "fts_db_path")
     if not db_path.is_file():
         rebuild_index(root, cfg)
+        return
+    try:
+        if is_stale(db_path, root, cfg):
+            rebuild_index(root, cfg)
+    except (OSError, ValueError, sqlite3.Error) as exc:
+        print(f"INDEX_STALE: searched the old index; the refresh failed ({type(exc).__name__}: {exc})", file=sys.stderr)
+
+
+def search_index(root: Path, cfg: dict, query: str, limit: int = 10) -> list[dict]:
+    db_path = resolve_path(root, cfg, "fts_db_path")
+    refresh_index(root, cfg)
     conn = sqlite3.connect(str(db_path))
     try:
         rows = conn.execute(

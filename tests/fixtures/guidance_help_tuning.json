@@ -1,0 +1,175 @@
+{
+  "about": "S3.2 tuning set for the help-level estimator (#2mod1_guided_mode spec §10). Invented sessions, written with sight of the scorer; the held-out set is written blind and kept apart. label = how much help the user needs to learn 2mod1.",
+  "sessions": [
+    {"id": "t-more-01", "label": "more", "persona": "complete beginner", "turns": [
+      "hi, I just installed this. what is 2mod1 actually for?",
+      "ok. what's a harness?",
+      "how do I know if it worked?",
+      "sorry, I don't understand what an overlay is",
+      "where do I type things, here?"]},
+    {"id": "t-more-02", "label": "more", "persona": "retired teacher", "turns": [
+      "Hello Skip. I'm new to all of this, please go slowly.",
+      "What does 'on watch' mean?",
+      "How do I start a project?",
+      "Can you explain what a hook is in plain words?",
+      "thank you, that helps",
+      "how do I turn the hints off if they get too much?"]},
+    {"id": "t-more-03", "label": "more", "persona": "novice who pasted an error", "turns": [
+      "something went wrong, I got this:\n```\nTraceback (most recent call last):\n  File \"scripts/setup-2mod1.py\", line 88, in <module>\n    main()\nFileNotFoundError: [Errno 2] No such file or directory: 'agy'\n```",
+      "I don't understand what that means",
+      "what is agy?",
+      "how do I install it?",
+      "ok what's the difference between 1mod and 2mod?"]},
+    {"id": "t-more-04", "label": "more", "persona": "student", "turns": [
+      "what's a skill?",
+      "and what does remember-session do",
+      "how do I use it?",
+      "what is memory in this thing?",
+      "explain caps please, I keep seeing that word"]},
+    {"id": "t-more-05", "label": "more", "persona": "small talk novice", "turns": [
+      "hey how's it going",
+      "nice. so I'm new, my friend told me to try this",
+      "what does it do for me?",
+      "how do I ask it to remember my name?",
+      "what is a peer review here?",
+      "cool thanks"]},
+    {"id": "t-more-06", "label": "more", "persona": "novice who copied a phrase", "turns": [
+      "the readme says run verify-install.py, what is that",
+      "how do I run a .py file?",
+      "it said VERIFY_OK, is that good?",
+      "what's the overlay folder for?",
+      "I'm new to terminals, how do I go back a folder?"]},
+    {"id": "t-more-07", "label": "more", "persona": "anxious beginner", "turns": [
+      "I got a message that something was refused. did I break it?",
+      "what does refused mean here?",
+      "how do I know what's allowed?",
+      "explain what a hard stop is",
+      "ok, and how do I undo it if I change a setting by mistake?",
+      "what is a toml file?"]},
+    {"id": "t-more-08", "label": "more", "persona": "designer, new to agents", "turns": [
+      "I'm a designer, not a coder. What can this do for me?",
+      "How do I keep notes between sessions?",
+      "What is the difference between memory and personality?",
+      "how do I see what it remembered?"]},
+    {"id": "t-more-09", "label": "more", "persona": "beginner asking for more help", "turns": [
+      "what is a project?",
+      "explain more please, I didn't get it",
+      "how do I open one?",
+      "what's an SBS?",
+      "and what does S0 mean?"]},
+    {"id": "t-more-10", "label": "more", "persona": "beginner with calendar question", "turns": [
+      "can it read my calendar?",
+      "what's a pack?",
+      "how do I install the travel one?",
+      "I don't understand what a feed URL is",
+      "ok where do I put it?"]},
+    {"id": "t-some-01", "label": "some", "persona": "developer new to 2mod1", "turns": [
+      "I've used Claude Code for a while. What does 2mod1 add on top of plain CLAUDE.md?",
+      "How do the hard stops get wired in, is it a PreToolUse hook?",
+      "Can I add my own hook without forking?",
+      "what's the overlay's precedence over 2mod1.toml?",
+      "ok, and does verify-install.py check the byte caps?"]},
+    {"id": "t-some-02", "label": "some", "persona": "occasional user", "turns": [
+      "I set it up last month in 1mod. How do I switch to 2mod?",
+      "do I need to rerun setup-2mod1.py?",
+      "what happens to my memory files?",
+      "how do I hand the watch over?",
+      "got it"]},
+    {"id": "t-some-03", "label": "some", "persona": "sysadmin, new to agents", "turns": [
+      "I run servers for a living. What does block_unbounded_search actually stop?",
+      "why is a recursive grep over / a problem for an agent?",
+      "can I add my data directory to it?",
+      "how do I check my overlay is being read?"]},
+    {"id": "t-some-04", "label": "some", "persona": "user mid-project", "turns": [
+      "I'm on S2 of my project. how do I close a step?",
+      "close-project asks for evidence, what does it want?",
+      "ok and where does the log go",
+      "do I commit after that?",
+      "thanks"]},
+    {"id": "t-some-05", "label": "some", "persona": "capable, still finding way", "turns": [
+      "Got a refusal: PROTECTED_PATH_DENIED on overlay/2mod1.overlay.toml. Why can't the agent edit my own settings?",
+      "So I use guide-user.py instead?",
+      "which settings can it change?",
+      "fair enough. what about adding .env to the protected list?"]},
+    {"id": "t-some-06", "label": "some", "persona": "data analyst", "turns": [
+      "how do I make the agent remember a rule I keep repeating?",
+      "is that a memory file or the law?",
+      "what's the size limit on MEMORY.md?",
+      "how does it decide what goes into INDEX files?",
+      "ok"]},
+    {"id": "t-some-07", "label": "some", "persona": "writer with some practice", "turns": [
+      "I use it for research notes. How do I start a new project for an article?",
+      "can the plan have steps that aren't code?",
+      "how do I see my open projects?",
+      "and peer review, does that need Gemini?"]},
+    {"id": "t-some-08", "label": "some", "persona": "upgrader", "turns": [
+      "I want to upgrade to the new version. Is git pull enough?",
+      "will my overlay survive?",
+      "how do I know which version I'm on?",
+      "does the update check run every time?"]},
+    {"id": "t-some-09", "label": "some", "persona": "user who wants less", "turns": [
+      "how do I add the mac-posture pack?",
+      "less help please, I get the idea",
+      "does audit-mac need sudo?",
+      "where does it write its report?"]},
+    {"id": "t-some-10", "label": "some", "persona": "mixed", "turns": [
+      "morning! quick one",
+      "what's the quota tripwire for?",
+      "can I change the thresholds?",
+      "and it never blocks me, right?",
+      "nice, thanks"]},
+    {"id": "t-less-01", "label": "less", "persona": "long-time user, terse", "turns": [
+      "set help to less",
+      "watch.py --status says none on watch after relief. expected?",
+      "ok so i-relieve-you sets it",
+      "ty"]},
+    {"id": "t-less-02", "label": "less", "persona": "expert pasting config", "turns": [
+      "Overlay has:\n```toml\n[hard_stops]\nprotected_paths = [\".env\"]\nblock_zsh_traps = false\n```\nDoes the overlay list replace or extend the core protected_paths?",
+      "So I need to repeat overlay/WATCH.md in mine?",
+      "and index_method_read_gate stays true from core?",
+      "good"]},
+    {"id": "t-less-03", "label": "less", "persona": "maintainer", "turns": [
+      "peer-review.py exit 5 on a packet that names a missing file, right?",
+      "--timeout default is sized from the packet?",
+      "does it set TWOMOD1_HEADLESS for the child",
+      "ok",
+      "and check-leak-scrub.py runs on every commit?"]},
+    {"id": "t-less-04", "label": "less", "persona": "expert with traceback", "turns": [
+      "sync-skills.py crashed:\n```\nTraceback (most recent call last):\n  File \"/opt/work/2mod1/scripts/sync-skills.py\", line 131, in sync\n    shutil.copytree(src, dst)\nFileExistsError: [Errno 17] File exists: '.claude/skills/query-travel'\n```",
+      "it's from a half-finished pack install. safe to rm .claude/skills/query-travel and rerun?",
+      "override_skills is empty in my overlay",
+      "done, VERIFY_OK now"]},
+    {"id": "t-less-05", "label": "less", "persona": "power user, casual", "turns": [
+      "yo",
+      "bumping always_on_max_bytes, any reason not to?",
+      "agy drops files over rule_file_max_bytes anyway yeah",
+      "k leaving it"]},
+    {"id": "t-less-06", "label": "less", "persona": "expert on hooks", "turns": [
+      "Adding an overlay pre_tool_use script under [hooks]. Does run-hook.py pass the payload on stdin?",
+      "On agy a non-zero exit without a deny doc fails open?",
+      "So I should always print {\"decision\":\"deny\"} myself",
+      "thanks"]},
+    {"id": "t-less-07", "label": "less", "persona": "expert in 2mod", "turns": [
+      "close-project.py --step S3 refused: log entry missing Observed",
+      "right, filled it",
+      "audit-project.py flags DTG_STALE on the plan",
+      "bumped the header, clean now",
+      "remember-session next"]},
+    {"id": "t-less-08", "label": "less", "persona": "expert, says be brief", "turns": [
+      "be brief please",
+      "index-store.py --rebuild after editing memory by hand?",
+      "and .2mod1/index.sqlite3 is safe to delete",
+      "ok"]},
+    {"id": "t-less-09", "label": "less", "persona": "expert asking a deep why", "turns": [
+      "Why does trace_header_dtg deny a stamp that matches no date reading? Seems strict.",
+      "check-hard-stops.py keeps the readings in the hook state dir per session?",
+      "so a new session needs a fresh `date` before any header write",
+      "makes sense"]},
+    {"id": "t-less-10", "label": "less", "persona": "expert, mostly neutral", "turns": [
+      "back again",
+      "running setup-2mod1.py --mode 2mod --harness agy on the second box",
+      "verify-install.py VERIFY_OK",
+      "thanks, all good",
+      "next: brainwash"]}
+  ]
+}

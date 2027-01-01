@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202612281340 | STATUS: CURRENT
+# DTG: 202612311526 | STATUS: CURRENT
 from __future__ import annotations
 
 import argparse
@@ -12,6 +12,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from lib.config import load_config, resolve_overlay_root, resolve_path  # noqa: E402
+from lib.consent import consent_reason, protected_write_reason  # noqa: E402
 from lib.hook_gates import index_read_gate, observe_index_read, strip_data_heredocs, unbounded_search_trap  # noqa: E402
 from lib.zsh_traps import BACKTICK_HEREDOC, BACKTICK_PYTHON_C, backtick_trap, pipestatus_trap, varcmd_trap  # noqa: E402
 
@@ -223,6 +224,26 @@ def off_watch_write_check(tool_name: str, tool_input: dict, cfg: dict, cwd: str 
     return OFF_WATCH_REASON.format(what=what, state=state), None
 
 
+def protected_patterns(cfg: dict) -> list[str]:
+    """`protected_paths`, plus each `overlay/...` entry mapped to the overlay root actually in use."""
+    pats = [p for p in cfg.get("hard_stops", {}).get("protected_paths", []) if isinstance(p, str) and p]
+    try:
+        ovl = str(resolve_overlay_root(REPO_ROOT, cfg)).rstrip("/")
+    except Exception:
+        return pats
+    extra = [ovl + "/" + p[len("overlay/"):] for p in pats if p.startswith("overlay/")]
+    return pats + [e for e in extra if e not in pats]
+
+
+def consent_check(payload: dict, cfg: dict) -> str | None:
+    """CONSENT_ASK reason for a Bash call that changes 2mod1 state (D13, D19), else None; both levels."""
+    tool_name, tool_input, _, _ = normalize_payload(payload)
+    if tool_name not in BASH_TOOLS:
+        return None
+    cmd = str(tool_input.get("command") or tool_input.get("CommandLine") or "")
+    return consent_reason(cmd) or protected_write_reason(cmd, protected_patterns(cfg))
+
+
 def check_payload(payload: dict, cfg: dict) -> tuple[bool, str, str | None]:
     hs = cfg.get("hard_stops", {})
     tool_name, tool_input, session_id, transcript_path = normalize_payload(payload)
@@ -259,7 +280,7 @@ def check_payload(payload: dict, cfg: dict) -> tuple[bool, str, str | None]:
 
     if tool_name in WRITE_TOOLS:
         target_path = _extract_target_path(tool_input)
-        if _path_matches(target_path, hs.get("protected_paths", [])):
+        if _path_matches(target_path, protected_patterns(cfg)):
             return False, f"PROTECTED_PATH_DENIED: {target_path}", None
 
     watch_note = None
@@ -332,6 +353,18 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     ok, msg, advisory = check_payload(payload, cfg)
+    ask = consent_check(payload, cfg) if ok else None
+    if ask and os.environ.get("TWOMOD1_HEADLESS", "").strip() == "1":
+        ok, msg, ask = False, "CONSENT_DENIED_HEADLESS: " + ask.split(": ", 1)[1] + " Nobody can answer the ask here.", None
+    if ask:
+        if is_agy_payload(payload):
+            print(json.dumps({"decision": "force_ask", "reason": ask}))
+            return 0
+        out = {"hookEventName": "PreToolUse", "permissionDecision": "ask", "permissionDecisionReason": ask}
+        if advisory:
+            out["additionalContext"] = advisory
+        print(json.dumps({"hookSpecificOutput": out}))
+        return 0
     if is_agy_payload(payload):
         # Antigravity: only a printed decision counts; exit codes and malformed output fail open.
         # "ask" is the neutral pass (it keeps the allow-list); "allow" would auto-approve, so never emit it.

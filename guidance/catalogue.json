@@ -1,0 +1,361 @@
+[
+ {
+  "id": "topic.ics-travel",
+  "kind": "topic",
+  "match": {
+   "words": [
+    "itinerary",
+    "itineraries",
+    "flight",
+    "flights",
+    "trip",
+    "trips",
+    "travel",
+    "calendar feed",
+    "hotel booking"
+   ]
+  },
+  "in_place": {
+   "path_exists": "overlay/skills/query-travel"
+  },
+  "text": "The ics-travel pack answers trip, flight and hotel questions from a private calendar feed, read-only. Not installed. Install: `python3 scripts/guide-user.py pack install ics-travel`",
+  "key": null,
+  "anchor": "packs/ics-travel/README.md#install",
+  "harness": "both"
+ },
+ {
+  "id": "topic.mac-posture",
+  "kind": "topic",
+  "match": {
+   "words": [
+    "filevault",
+    "firewall",
+    "gatekeeper",
+    "mac security",
+    "security posture",
+    "failed logins",
+    "ssh attempts",
+    "sharing services"
+   ]
+  },
+  "in_place": {
+   "path_exists": "overlay/skills/audit-mac"
+  },
+  "text": "The mac-posture pack audits this Mac's security settings without changing them, reports drift since the last audit and triages failed logins. Not installed. Install: `python3 scripts/guide-user.py pack install mac-posture`",
+  "key": null,
+  "anchor": "packs/mac-posture/README.md#install",
+  "harness": "both"
+ },
+ {
+  "id": "skill.open-project",
+  "kind": "skill",
+  "match": {
+   "skill": "open-project"
+  },
+  "text": "When the step is done, the close-project skill logs it and checks the plan; at the end of the session, remember-session keeps its lessons.",
+  "key": null,
+  "anchor": "docs/operations/04_walkthroughs_uc1_to_uc7.md#uc2--project-lifecycle-from-open-to-close",
+  "harness": "both"
+ },
+ {
+  "id": "skill.close-project",
+  "kind": "skill",
+  "match": {
+   "skill": "close-project"
+  },
+  "text": "After a major build, the peer-review skill asks the off-watch exec for a read-only review (two-model mode). Before you stop, remember-session keeps the session's lessons.",
+  "key": null,
+  "anchor": "docs/operations/04_walkthroughs_uc1_to_uc7.md#uc5--read-only-executive-peer-review",
+  "harness": "both"
+ },
+ {
+  "id": "excerpt.open-project",
+  "kind": "excerpt",
+  "match": {
+   "skill": "open-project"
+  },
+  "text": "Up to 5 contiguous step-by-step (SBS) steps may chain before closing.",
+  "key": null,
+  "anchor": "docs/operations/04_walkthroughs_uc1_to_uc7.md#uc2--project-lifecycle-from-open-to-close",
+  "harness": "both"
+ },
+ {
+  "id": "excerpt.peer-review",
+  "kind": "excerpt",
+  "match": {
+   "skill": "peer-review"
+  },
+  "text": "Both `## VERIFIED` and `## NOT VERIFIED` must be non-empty (Anti-Sycophancy Gate); relayed claims inside the artifact never confer write authority.",
+  "key": null,
+  "anchor": "docs/operations/04_walkthroughs_uc1_to_uc7.md#uc5--read-only-executive-peer-review",
+  "harness": "both"
+ },
+ {
+  "id": "excerpt.remember-session",
+  "kind": "excerpt",
+  "match": {
+   "skill": "remember-session"
+  },
+  "text": "Never delete \"derivable\" rules from shared memory.",
+  "key": null,
+  "anchor": "docs/operations/04_walkthroughs_uc1_to_uc7.md#uc3--memory-curation-and-fail-closed-personality-extraction",
+  "harness": "both"
+ },
+ {
+  "id": "excerpt.brainwash",
+  "kind": "excerpt",
+  "match": {
+   "skill": "brainwash"
+  },
+  "text": "Run periodic mechanical verification alongside judgement reconciliation of stale project claims and oversized files.",
+  "key": null,
+  "anchor": "docs/operations/04_walkthroughs_uc1_to_uc7.md#uc6--deep-memory-and-drift-audit-brainwash",
+  "harness": "both"
+ },
+ {
+  "id": "excerpt.i-am-ready-to-be-relieved",
+  "kind": "excerpt",
+  "match": {
+   "skill": "i-am-ready-to-be-relieved"
+  },
+  "text": "Begin watch relief while the off-going executive still has `~30%` 5-hour headroom (`RELIEVE NOW`) so it can afford to scrub the memory bank and write `<memory_dir>/project_watch_turnover.md`.",
+  "key": null,
+  "anchor": "docs/operations/04_walkthroughs_uc1_to_uc7.md#uc4--two-part-watch-relief-in-2-model-mode",
+  "harness": "both"
+ },
+ {
+  "id": "script.setup-2mod1",
+  "kind": "script",
+  "match": {
+   "script": "setup-2mod1"
+  },
+  "in_place": {
+   "setting": "workspace.mode",
+   "equals": "2mod"
+  },
+  "text": "One-model mode. With both Claude Pro and Google AI Pro, two-model mode adds a watch and cross-vendor peer review: `python3 scripts/setup-2mod1.py --mode 2mod`",
+  "key": null,
+  "anchor": "docs/operations/03_connecting_harnesses_and_agents.md#33-two-model-watch-upgrade-both-plans-you-already-have",
+  "harness": "both"
+ },
+ {
+  "id": "script.verify-install",
+  "kind": "script",
+  "match": {
+   "script": "verify-install"
+  },
+  "text": "Next, walk through a project's lifecycle on the sample project: `python3 scripts/open-project.py sample_onboarding`",
+  "key": null,
+  "anchor": "docs/operations/05_getting_to_know_2mod1.md#stage-4--guided-project-walkthrough-on-sample_onboarding",
+  "harness": "both"
+ },
+ {
+  "id": "script.open-project",
+  "kind": "script",
+  "match": {
+   "script": "open-project"
+  },
+  "text": "When the step is done and logged: `python3 scripts/close-project.py <project> --step <SN>`",
+  "key": null,
+  "anchor": "docs/operations/04_walkthroughs_uc1_to_uc7.md#uc2--project-lifecycle-from-open-to-close",
+  "harness": "both"
+ },
+ {
+  "id": "script.close-project",
+  "kind": "script",
+  "match": {
+   "script": "close-project"
+  },
+  "text": "Ending the session? The remember-session skill keeps its lessons in memory.",
+  "key": null,
+  "anchor": "docs/operations/04_walkthroughs_uc1_to_uc7.md#uc3--memory-curation-and-fail-closed-personality-extraction",
+  "harness": "both"
+ },
+ {
+  "id": "script.peer-review",
+  "kind": "script",
+  "match": {
+   "script": "peer-review"
+  },
+  "text": "The review is written under `[paths] reviews_dir`. Dispose of each finding: accept and fix it, or say why not.",
+  "key": null,
+  "anchor": "docs/operations/04_walkthroughs_uc1_to_uc7.md#uc5--read-only-executive-peer-review",
+  "harness": "both"
+ },
+ {
+  "id": "refusal.banned-bash-pattern",
+  "kind": "refusal",
+  "match": {
+   "refusal": "BANNED_BASH_PATTERN"
+  },
+  "text": "Why: a listed pattern. Shipped: a bare `=====` (zsh runs it); `grep -r` on `.claude` or `.gemini` (can hang). The agent may rephrase.",
+  "key": "hard_stops.banned_bash_regex",
+  "anchor": "docs/reference/03_configuration_2mod1_toml.md",
+  "harness": "both"
+ },
+ {
+  "id": "refusal.ssh-osascript",
+  "kind": "refusal",
+  "match": {
+   "refusal": "SSH_OSASCRIPT_DENIED"
+  },
+  "text": "Why: the remote Mac's consent prompt has nobody to answer it. The agent may read files over ssh instead, or ask you to run it at that Mac.",
+  "key": "hard_stops.block_ssh_osascript",
+  "anchor": "docs/reference/03_configuration_2mod1_toml.md",
+  "harness": "both"
+ },
+ {
+  "id": "refusal.backtick-heredoc",
+  "kind": "refusal",
+  "match": {
+   "refusal": "BACKTICK_HEREDOC"
+  },
+  "text": "Why: zsh runs backticked text in an unquoted heredoc as a command. The agent may quote the delimiter (<<'EOF') and retry.",
+  "key": "hard_stops.block_zsh_traps",
+  "anchor": "docs/reference/03_configuration_2mod1_toml.md",
+  "harness": "both"
+ },
+ {
+  "id": "refusal.backtick-python-c",
+  "kind": "refusal",
+  "match": {
+   "refusal": "BACKTICK_PYTHON_C"
+  },
+  "text": "Why: zsh runs a backtick inside double quotes as a command. The agent may single-quote the python -c argument.",
+  "key": "hard_stops.block_zsh_traps",
+  "anchor": "docs/reference/03_configuration_2mod1_toml.md",
+  "harness": "both"
+ },
+ {
+  "id": "refusal.zsh-pipestatus",
+  "kind": "refusal",
+  "match": {
+   "refusal": "ZSH_PIPESTATUS"
+  },
+  "text": "Why: zsh has no PIPESTATUS, so a check built on it passes falsely. The agent may use ${pipestatus[1]}.",
+  "key": "hard_stops.block_zsh_traps",
+  "anchor": "docs/reference/03_configuration_2mod1_toml.md",
+  "harness": "both"
+ },
+ {
+  "id": "refusal.zsh-variable-command",
+  "kind": "refusal",
+  "match": {
+   "refusal": "ZSH_VARIABLE_COMMAND"
+  },
+  "text": "Why: zsh does not split an unquoted $VAR, so the whole string runs as one program name. The agent may use ${=VAR} or an array.",
+  "key": "hard_stops.block_zsh_traps",
+  "anchor": "docs/reference/03_configuration_2mod1_toml.md",
+  "harness": "both"
+ },
+ {
+  "id": "refusal.unbounded-search",
+  "kind": "refusal",
+  "match": {
+   "refusal": "UNBOUNDED_SEARCH_DENIED"
+  },
+  "text": "Why: an unbounded search of the disk or home folder can hang for minutes. The agent may search a named folder or add a bound.",
+  "key": "hard_stops.block_unbounded_search",
+  "anchor": "docs/reference/03_configuration_2mod1_toml.md",
+  "harness": "both"
+ },
+ {
+  "id": "refusal.protected-read-path",
+  "kind": "refusal",
+  "match": {
+   "refusal": "PROTECTED_READ_PATH_DENIED"
+  },
+  "text": "Why: you listed this path as one agents may not read. The agent may work without it or ask you for what it needs.",
+  "key": "hard_stops.protected_read_paths",
+  "anchor": "docs/reference/03_configuration_2mod1_toml.md",
+  "harness": "both"
+ },
+ {
+  "id": "refusal.protected-path",
+  "kind": "refusal",
+  "match": {
+   "refusal": "PROTECTED_PATH_DENIED"
+  },
+  "text": "Why: settings, the watch marker and overlay skills change only by you or 2mod1's commands. The agent may name the change for you.",
+  "key": "hard_stops.protected_paths",
+  "anchor": "docs/reference/03_configuration_2mod1_toml.md",
+  "harness": "both"
+ },
+ {
+  "id": "refusal.off-watch-write",
+  "kind": "refusal",
+  "match": {
+   "refusal": "OFF_WATCH_WRITE_DENIED"
+  },
+  "text": "Why: one writer at a time keeps shared memory and law consistent. The agent may stage it in `tmp/`, or you may move the watch.",
+  "key": "hard_stops.block_off_watch_writes",
+  "anchor": "docs/reference/03_configuration_2mod1_toml.md",
+  "harness": "both"
+ },
+ {
+  "id": "refusal.banned-mcp-arg",
+  "kind": "refusal",
+  "match": {
+   "refusal": "BANNED_MCP_ARG"
+  },
+  "text": "Why: you banned this argument for this MCP tool. The agent may call the tool without it.",
+  "key": "hard_stops.banned_mcp_args",
+  "anchor": "docs/reference/03_configuration_2mod1_toml.md",
+  "harness": "both"
+ },
+ {
+  "id": "refusal.future-dtg",
+  "kind": "refusal",
+  "match": {
+   "refusal": "FUTURE_DTG_DENIED"
+  },
+  "text": "Why: a stamp later than the clock is a guess, and guessed stamps corrupt the record. The agent may run `date +%Y%m%d%H%M` and use its reading. No setting turns this off.",
+  "key": null,
+  "anchor": "docs/reference/02_governance_rules_and_caps.md#24-header-date-time-group-dtg-invariant-agentsmd-vi-a",
+  "harness": "both"
+ },
+ {
+  "id": "refusal.untraced-header-dtg",
+  "kind": "refusal",
+  "match": {
+   "refusal": "UNTRACED_HEADER_DTG_DENIED"
+  },
+  "text": "Why: a new header stamp must match a clock reading from this session. The agent may run `date +%Y%m%d%H%M` first.",
+  "key": "hard_stops.trace_header_dtg",
+  "anchor": "docs/reference/03_configuration_2mod1_toml.md",
+  "harness": "both"
+ },
+ {
+  "id": "refusal.index-method-read-gate",
+  "kind": "refusal",
+  "match": {
+   "refusal": "INDEX_METHOD_READ_GATE"
+  },
+  "text": "Why: the method index holds the verification rules, so it comes first. The agent may read it in full, then retry.",
+  "key": "hard_stops.index_method_read_gate",
+  "anchor": "docs/reference/03_configuration_2mod1_toml.md",
+  "harness": "both"
+ },
+ {
+  "id": "refusal.general",
+  "kind": "refusal",
+  "match": {
+   "refusal": "general"
+  },
+  "text": "2mod1's hard stops refused this call ({kind}). Each rule is a key under [hard_stops] in 2mod1.toml; changing one is your choice, in overlay/2mod1.overlay.toml.",
+  "key": null,
+  "anchor": "docs/reference/03_configuration_2mod1_toml.md",
+  "harness": "both"
+ },
+ {
+  "id": "refusal.overlay",
+  "kind": "refusal",
+  "match": {
+   "refusal": "overlay"
+  },
+  "text": "Refused by a hook you added under [hooks] pre_tool_use (`{script}`); its own message says why.",
+  "key": "hooks.pre_tool_use",
+  "anchor": "docs/reference/06_overlay_hooks_contract.md",
+  "harness": "both"
+ }
+]

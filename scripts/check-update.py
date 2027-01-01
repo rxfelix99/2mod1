@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202612291708 | STATUS: CURRENT
+# DTG: 202612311526 | STATUS: CURRENT
 """Advisory update check: once per interval, ask the remote you cloned from for its release tags.
 
 Silent when up to date, offline or disabled; never exits non-zero; changes nothing but one small state file
@@ -99,7 +99,7 @@ def _message(current: str | None, latest: str, remote: str, branch: str | None) 
             f"2MOD1 UPDATE: remote `{remote}` has release tag {latest} (this copy is {current}). "
             "Tell the user once, in one line. To upgrade, from the workspace root: "
             f"`git pull --ff-only {remote} {usable or 'BRANCH'}`{note}, then "
-            "`python3 scripts/setup-2mod1.py` and `python3 scripts/verify-install.py`. "
+            "`python3 scripts/sync-skills.py` and `python3 scripts/verify-install.py`. "
         )
     return head + (
         f"If `{remote}` is not the 2mod1 repository (your own repository, or a fork with its own tags), its tags "

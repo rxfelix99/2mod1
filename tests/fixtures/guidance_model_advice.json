@@ -1,0 +1,6 @@
+{"activities": {
+  "explore": {"claude": [{"model": "sonnet", "effort": "medium"}, {"model": "haiku", "effort": "medium"}],
+              "agy": [{"model": "gemini-helium", "effort": "medium"}, {"model": "gemini-helium", "effort": "low"}]},
+  "plan": {"claude": [{"model": "opus", "effort": "medium"}, {"model": "sonnet", "effort": "high"}],
+           "agy": [{"model": "gemini-helium", "effort": "medium"}, {"model": "gemini-helium", "effort": "high"}]}
+}}

@@ -1,0 +1,35 @@
+{
+  "_note": "standard level; `main` cases captured from v0.10.0 (cf88833), `branch` cases from guided-mode",
+  "cases": {
+    "bash_deny_agy": {
+      "rc": 0,
+      "stderr": "",
+      "stdout": "{\"decision\": \"deny\", \"reason\": \"ZSH_PIPESTATUS: the command expands PIPESTATUS. zsh (macOS, and ssh to a Mac) has no such variable: it expands empty and any check built on it passes falsely. Use ${pipestatus[1]} (lowercase, 1-indexed). Naming the word without expanding it (grep -n PIPESTATUS file) is allowed.\"}\n"
+    },
+    "bash_deny_claude": {
+      "rc": 2,
+      "stderr": "",
+      "stdout": "{\"decision\": \"block\", \"reason\": \"ZSH_PIPESTATUS: the command expands PIPESTATUS. zsh (macOS, and ssh to a Mac) has no such variable: it expands empty and any check built on it passes falsely. Use ${pipestatus[1]} (lowercase, 1-indexed). Naming the word without expanding it (grep -n PIPESTATUS file) is allowed.\"}\n"
+    },
+    "consent_ask_agy": {
+      "rc": 0,
+      "stderr": "",
+      "stdout": "{\"decision\": \"force_ask\", \"reason\": \"CONSENT_ASK: this command changes the [guidance] table of overlay/2mod1.overlay.toml. Allow it only if you asked for this change.\"}\n"
+    },
+    "consent_ask_claude": {
+      "rc": 0,
+      "stderr": "",
+      "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"ask\", \"permissionDecisionReason\": \"CONSENT_ASK: this command changes the [guidance] table of overlay/2mod1.overlay.toml. Allow it only if you asked for this change.\"}}\n"
+    },
+    "session_start_agy": {
+      "rc": 0,
+      "stderr": "",
+      "stdout": "mode=1mod on_watch=Scipio marker_file=overlay/WATCH.md\nQUOTA_UNMEASURED: mode=1mod (run /usage in harness and record via --record)\n"
+    },
+    "session_start_claude": {
+      "rc": 0,
+      "stderr": "",
+      "stdout": "mode=1mod on_watch=Scipio marker_file=overlay/WATCH.md\nQUOTA_UNMEASURED: mode=1mod (run /usage in harness and record via --record)\n"
+    }
+  }
+}

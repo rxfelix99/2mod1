@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202612111504 | STATUS: CURRENT
+# DTG: 202612291709 | STATUS: CURRENT
 from __future__ import annotations
 
 import argparse
@@ -45,16 +45,20 @@ def main(argv: list[str] | None = None) -> int:
         (overlay_root / "personality").mkdir(parents=True, exist_ok=True)
         (overlay_root / "reviews").mkdir(parents=True, exist_ok=True)
 
+        ovl_toml = overlay_root / "2mod1.overlay.toml"
+        new_overlay = not ovl_toml.exists()  # D2: only a new overlay starts guided; an upgraded install does not
+
+        watch_labels = ["overlay/2mod1.overlay.toml"]  # what this run writes, for the D19 record
         if args.with_example_overlay and (root / "overlay.example").is_dir():
             for item in (root / "overlay.example").iterdir():
                 dest = overlay_root / item.name
                 if item.is_dir():
                     if not dest.exists():
                         shutil.copytree(item, dest)
+                        watch_labels.append(f"overlay/{item.name}/")
                 elif not dest.exists():
                     shutil.copy2(item, dest)
 
-        ovl_toml = overlay_root / "2mod1.overlay.toml"
         init_mode = args.mode or "1mod"
         init_harness = args.harness or "claude"
         if not ovl_toml.exists():
@@ -79,6 +83,12 @@ def main(argv: list[str] | None = None) -> int:
             if args.harness is not None:
                 toml_text = re.sub(r'(?m)^default_harness\s*=\s*"[^"]*"', f'default_harness = "{args.harness}"', toml_text)
             ovl_toml.write_text(toml_text, encoding="utf-8")
+
+        if new_overlay:
+            text = ovl_toml.read_text(encoding="utf-8")
+            if not re.search(r"(?m)^\s*\[\s*guidance\s*\]", text):
+                ovl_toml.write_text(text.rstrip("\n") + '\n\n[guidance]\nlevel = "guided"\nhelp = "auto"\n',
+                                    encoding="utf-8")
 
         # Copy personality templates if slots absent
         exec_a_dst = overlay_root / "personality" / "exec_a.md"
@@ -124,7 +134,7 @@ def main(argv: list[str] | None = None) -> int:
                 f"<!-- DTG: {now_dtg()} -->\n"
                 "# Overlay Law\n\n"
                 "Your own rules for this workspace go here. `CLAUDE.md` and `GEMINI.md` load this file on every turn, "
-                "after `AGENTS.md`; keep it within `overlay_law_max_bytes` (`verify-install.py` measures it). "
+                "after `AGENTS.md`; keep it within `overlay_law_max_bytes` (`scripts/verify-install.py` measures it). "
                 "Upstream updates never touch it.\n\n"
                 f"Load sentinel (probe only; keep as the last line): SENTINEL-OVERLAY-{secrets.token_hex(4)}\n",
                 encoding="utf-8",
@@ -136,10 +146,50 @@ def main(argv: list[str] | None = None) -> int:
             cwd=str(root),
             check=True,
         )
+        _record_watch(root, watch_labels)
 
     verify = subprocess.run([sys.executable, str(root / "scripts" / "verify-install.py")], cwd=str(root))
+    if verify.returncode == 0 and not args.check:
+        _print_first_lesson()
     return verify.returncode
 
 
+def _print_first_lesson() -> None:
+    """D14: at the guided level, the launch line that opens the first lesson, per harness in use."""
+    from lib import guidance
+    root, cfg, _ = load_config()
+    if guidance.level_of(cfg)[0] != "guided":
+        return
+    ws = cfg.get("workspace", {})
+    harnesses = ("claude", "agy") if ws.get("mode") == "2mod" else (ws.get("default_harness", "claude"),)
+    lines = {"claude": 'claude "/guidance start"', "agy": 'agy -i "/guidance start"'}
+    print("First lesson (from this folder): " + "   or   ".join(lines[h] for h in harnesses if h in lines))
+
+
+def _record_watch(root: Path, labels: list[str]) -> None:
+    """D19: setup writes the state-watch baseline, or records the overlay files it wrote (S6.1 A7)."""
+    try:
+        from lib import state_watch
+        _, cfg, _ = load_config(root)
+        state, _ = state_watch.load_state(root)
+        if state == "first":
+            state_watch.accept(root, cfg)
+        else:  # a missing or damaged baseline is the user's to accept, never setup's (S7 F2)
+            state_watch.record(root, cfg, labels)
+    except Exception:  # the watch is a report, never a reason for setup to fail
+        pass
+
+
+def _main_with_offer() -> int:
+    rc = main()
+    if rc == 0:
+        try:
+            from lib.guidance import offer_after_script
+            offer_after_script("setup-2mod1")  # guided, terminal only, stderr only (spec §4)
+        except Exception:
+            pass
+    return rc
+
+
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(_main_with_offer())

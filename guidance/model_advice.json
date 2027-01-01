@@ -1,0 +1,9 @@
+{"_confirmed": "Claude Pro, 202612191018: code.claude.com/docs/en/model-config (aliases sonnet, opus and haiku resolve to the newest version on the Anthropic API; effort low to max on each). Antigravity, 202701010145: antigravity.google/docs/models and /pricing (Gemini Helium is on every plan, Free included, with effort low to xhigh; Neon and Carbon need a paid Google AI Pro plan, an eligible device trial or Ultra), so every Antigravity row names Helium. agy 1.6.7 ran --model gemini-helium and refused an unknown name (measured 202701010145).",
+ "activities": {
+  "explore": {"claude": [{"model": "sonnet", "effort": "medium"}, {"model": "haiku", "effort": "medium"}],
+              "agy": [{"model": "gemini-helium", "effort": "medium"}, {"model": "gemini-helium", "effort": "low"}]},
+  "setup": {"claude": [{"model": "sonnet", "effort": "medium"}, {"model": "sonnet", "effort": "low"}],
+            "agy": [{"model": "gemini-helium", "effort": "medium"}, {"model": "gemini-helium", "effort": "low"}]},
+  "plan": {"claude": [{"model": "opus", "effort": "medium"}, {"model": "sonnet", "effort": "high"}],
+           "agy": [{"model": "gemini-helium", "effort": "high"}, {"model": "gemini-helium", "effort": "medium"}]}
+}}

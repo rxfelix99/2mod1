@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# DTG: 202612111504 | STATUS: CURRENT
+# DTG: 202612221334 | STATUS: CURRENT
 """Two PreToolUse gates used by scripts/check-hard-stops.py.
 
 1. Unbounded search guard: deny a recursive grep, an rg or a find that would walk the whole disk, a mounted
@@ -340,7 +340,15 @@ def _marker(session_id: str) -> Path:
 
 
 def _exempt_shell(cmd: str) -> bool:
-    """One plain `date` (no -s/--set) or `git [-C dir] status`: read-only, needed before anything else."""
+    """One plain `date` (no -s/--set) or `git [-C dir] status`: read-only, needed before anything else.
+    Also the guided tutor's read-only commands (S7 F3): `guide-user.py lesson show` and its kin, alone or
+    chained, as the consent ask defines them, so a newcomer's first lesson is not refused."""
+    try:
+        from lib.consent import read_only_command
+        if read_only_command(cmd):
+            return True
+    except Exception:
+        pass
     if not isinstance(cmd, str) or _SHELL_META_RE.search(cmd):
         return False
     try:

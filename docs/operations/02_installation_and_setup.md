@@ -1,4 +1,4 @@
-<!-- DTG: 202701010141 -->
+<!-- DTG: 202701010145 -->
 # Chapter 2 — Installation and Setup
 
 ## 2.1 Prerequisites on a Standard Mac
@@ -18,14 +18,15 @@ git clone --branch v0.13.0 https://github.com/rxfelix99/2mod1.git
 cd 2mod1
 python3 scripts/setup-2mod1.py --mode 1mod --harness claude
 ```
-*(The clone names the current release tag, so Git prints a note that you are in "detached HEAD" state; that is expected. To upgrade later, run `git pull --ff-only origin main` inside `2mod1`.)*
+*(The clone names the current release tag, so Git prints a note that you are in "detached HEAD" state; that is expected. To upgrade later, run `git pull --ff-only origin main`, then `python3 scripts/sync-skills.py` and `python3 scripts/verify-install.py`, inside `2mod1`.)*
 
 *(Pass `--mode 2mod` if both `claude` and `agy` are installed; pass `--with-example-overlay` to copy `overlay.example/` into `overlay/`.)*
 
 **EXPECT:**
-- `SYNCED:` skill count printed (`16` rendered files from `8` canonical skills).
+- `SYNCED:` skill count printed (`18` rendered files from `9` canonical skills).
 - `FTS5_INDEX_OK:` document count printed.
 - `VERIFY_OK:` byte totals and `fts5=True` printed, then `headroom:` (bytes left in each budget) and `skill_parity: OK`.
+- `guidance: level=guided help=more, auto is off in this version` printed, with the commands that change it, then the first-lesson launch line.
 - `git status --short` returns **empty** output.
 
 ## 2.3 Files Created by Setup
@@ -74,3 +75,21 @@ When upstream adds scripts or updates law, `git pull --ff-only` updates the skel
 - Use an allow-list `.gitignore` (`*` first, then `!` lines for the paths you track), so scratch files and secrets never enter it.
 - Give each agent a commit-subject prefix (`exec_a: `, `exec_b: `) and check it in a `commit-msg` hook, since both agents commit under your git identity.
 - The dirty-file rule can be looser than the memory repository's: commit your own changes and leave anyone else's for review, rather than stopping on every foreign file.
+
+## 2.8 Guided Mode
+Guided mode offers the next useful step (a pack that fits your topic, the skill that follows the one you used, a short excerpt from the manual), explains why each refusal happened and which setting changes it, and teaches 2mod1 lesson by lesson. It only adds text; it never changes what is allowed.
+
+**The level.** `[guidance] level` is `guided` or `standard` (`on` and `off` also work). Setup writes `guided` only when it creates a new overlay, so an install upgraded with `git pull` stays `standard`.
+
+```bash
+python3 scripts/guide-user.py level          # show it
+python3 scripts/guide-user.py level off      # turn it off
+python3 scripts/guide-user.py level on       # turn it on
+python3 scripts/verify-install.py            # prints the live level
+```
+
+**How much it says.** `python3 scripts/guide-user.py help more` (also `some`, `less`, `auto`). `auto` is meant to fit the level to how you ask; in this release it did not meet its accuracy test, so `auto` behaves as `more` and says so once per session.
+
+**The first lesson.** Run the line setup prints, from the `2mod1` folder: `claude "/guidance start"`, or `agy -i "/guidance start"` for Antigravity. A plain "hello" in a guided session starts it too.
+
+**Switches in every hint.** Each hint ends with the command that mutes it and the command that turns guided mode off. In Claude Code a line at session start names the off switch; Antigravity shows nothing before your first message, so the switches arrive with the hints and the first lesson.
